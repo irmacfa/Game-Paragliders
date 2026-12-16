@@ -1,0 +1,6 @@
+{
+  "name": "شبیه‌ساز پاراگلایدر سایت ویس کرمانشاه (HD)",
+  "description": "شبیه‌ساز پرواز سه‌بعدی پاراگلایدر در کوهستان بیشه‌کوه و سایت پروازی ویس کرمانشاه با بال ۳۴ سلولی، ترمال‌گیری و آرامگاه ویس نازار",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
