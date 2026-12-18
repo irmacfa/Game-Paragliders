@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE_MSL, LZ_POS, PILOT_STAND_H, SHRINE_POS, TAKEOFF_POS } from './constants';
+import {
+  BASE_MSL,
+  GRAPHICS_QUALITY_PRESETS,
+  LZ_POS,
+  PILOT_STAND_H,
+  resolveGraphicsProfile,
+  SHRINE_POS,
+  TAKEOFF_POS,
+} from './constants';
 import { getTerrainHeight, getTerrainNormalTuple } from './terrain';
 import {
   computeLandingOutcome,
@@ -19,6 +27,12 @@ import {
   computeLaunchArmKinematics,
 } from './paragliderModel';
 import { getDefaultGraphicsConfig, sanitizeGeminiGraphicsConfig } from './geminiGraphics';
+import {
+  createHighwayTrafficSchedule,
+  getHighwayZ,
+  sampleHighwayPose,
+  stepHighwayTraffic,
+} from './highway';
 
 test('VHF radio bank includes Ostad Yasemi (furious), Ostad Sohrabi, and Ostad Abdolmohammadi with Persian TTS voices', () => {
   const callers = VEYS_RADIO_BANK.map((m) => m.caller).join(' ');
@@ -523,4 +537,53 @@ test('Gemini 4 Hydrogen graphics config validates hex colors and clamps numeric 
   assert.equal(sanitized.meadowSaturation, 1.45);
   assert.equal(sanitized.canopyTranslucency, 0.7);
 });
+
+test('resolveGraphicsProfile scales pixel ratio, shadows, bloom, and clouds across hardware and software WebGL tiers', () => {
+  const autoSw = resolveGraphicsProfile('auto', true, 2);
+  assert.equal(autoSw.effectiveTier, 'low');
+  assert.equal(autoSw.pixelRatio, 1);
+  assert.equal(autoSw.shadowsEnabled, false);
+  assert.equal(autoSw.bloomEnabled, false);
+
+  const ultraHw = resolveGraphicsProfile('ultra', false, 2);
+  assert.equal(ultraHw.effectiveTier, 'ultra');
+  assert.equal(ultraHw.pixelRatio, 2);
+  assert.equal(ultraHw.shadowsEnabled, true);
+  assert.equal(ultraHw.bloomEnabled, true);
+  assert.equal(ultraHw.shadowMapSize, GRAPHICS_QUALITY_PRESETS.ultra.shadowMapSize);
+
+  const lowHw = resolveGraphicsProfile('low', false, 2);
+  assert.equal(lowHw.pixelRatio, 1);
+  assert.equal(lowHw.shadowsEnabled, false);
+  assert.ok(lowHw.cloudDensity < ultraHw.cloudDensity);
+});
+
+test('Kermanshah-Ravansar divided highway assigns opposing carriageways, forward headings, and safe spacing', () => {
+  assert.equal(Math.round(getHighwayZ(-450)), 2108); // Meets Veys access road junction
+
+  const schedule = createHighwayTrafficSchedule(22);
+  assert.equal(schedule.length, 88);
+
+  const eastInner = schedule.filter((v) => v.dir === 1 && v.laneIndex === 0);
+  const westInner = schedule.filter((v) => v.dir === -1 && v.laneIndex === 0);
+  assert.equal(eastInner.length, 22);
+  assert.equal(westInner.length, 22);
+
+  const poseEast = sampleHighwayPose(0.5, 1, eastInner[0].laneOffset);
+  const poseWest = sampleHighwayPose(0.5, -1, westInner[0].laneOffset);
+  // Right-hand traffic: Eastbound sits south (+Z) of centerline; Westbound sits north (-Z)
+  assert.ok(poseEast.z > getHighwayZ(poseEast.x));
+  assert.ok(poseWest.z < getHighwayZ(poseWest.x));
+  // Opposite travel directions (~PI radians apart)
+  const yawDiff = Math.abs(Math.abs(poseEast.yaw - poseWest.yaw) - Math.PI);
+  assert.ok(yawDiff < 0.05);
+
+  const beforeTs = schedule.map((v) => v.t);
+  stepHighwayTraffic(schedule, 0.05);
+  for (let i = 0; i < schedule.length; i++) {
+    assert.notEqual(schedule[i].t, beforeTs[i]);
+  }
+});
+
+
 

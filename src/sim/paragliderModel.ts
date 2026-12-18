@@ -75,6 +75,7 @@ export interface ParagliderModel {
   ) => void;
   setPalette: (newKey: WingPaletteKey) => void;
   setCanopyTranslucency: (amount: number) => void;
+  setSunDirection: (dir: THREE.Vector3) => void;
   dispose: () => void;
 }
 
@@ -2044,6 +2045,7 @@ export function createParagliderModel(
 
   const botUniforms = {
     uTranslucency: { value: 0.28 },
+    uSunDir: { value: new THREE.Vector3(0.4, 0.6, -0.5).normalize() },
   };
   const botMat = new THREE.MeshPhysicalMaterial({
     map: createCanopyTexture(paletteKey, true, maxAnisotropy),
@@ -2052,9 +2054,9 @@ export function createParagliderModel(
     roughnessMap: canopyMaps?.roughnessMap ?? null,
     roughness: 0.64,
     metalness: 0.0,
-    envMapIntensity: 0.02,
-    sheen: 0.02,
-    sheenRoughness: 0.78,
+    envMapIntensity: 0.03,
+    sheen: 0.03,
+    sheenRoughness: 0.76,
     sheenColor: new THREE.Color(pal.tip),
     emissive: new THREE.Color(pal.main),
     emissiveIntensity: 0.001,
@@ -2062,19 +2064,31 @@ export function createParagliderModel(
   });
   botMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTranslucency = botUniforms.uTranslucency;
+    shader.uniforms.uSunDir = botUniforms.uSunDir;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vCanopyWorldPos;\nvarying vec3 vCanopyWorldNorm;\n'
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvCanopyWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvCanopyWorldNorm = normalize(mat3(modelMatrix) * objectNormal);\n'
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTranslucency;\n')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uTranslucency;\nuniform vec3 uSunDir;\nvarying vec3 vCanopyWorldPos;\nvarying vec3 vCanopyWorldNorm;\n'
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         float sailLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         float ribMask = smoothstep(0.08, 0.52, sailLum);
-        #ifndef FLAT_SHADED
-        float skyTransmit = 0.55 + 0.45 * abs(vNormal.y);
-        #else
-        float skyTransmit = 0.85;
-        #endif
-        totalEmissiveRadiance += diffuseColor.rgb * (uTranslucency * 0.018 * ribMask * skyTransmit);
+        vec3 viewToCam = normalize(cameraPosition - vCanopyWorldPos);
+        float sunBacklight = pow(max(dot(-viewToCam, normalize(uSunDir)), 0.0), 2.4);
+        float skyTransmit = 0.45 + 0.55 * abs(vCanopyWorldNorm.y);
+        float backlitBoost = (0.32 + 1.10 * sunBacklight) * skyTransmit;
+        totalEmissiveRadiance += diffuseColor.rgb * (uTranslucency * 0.14 * ribMask * backlitBoost);
         `
       );
   };
@@ -2085,6 +2099,120 @@ export function createParagliderModel(
   const botCanopy = new THREE.Mesh(botGeo, botMat);
   botCanopy.castShadow = true;
   riserPivot.add(topCanopy, botCanopy);
+
+  // Real 3D Leading-Edge Shark-Nose Intake Cavities & Internal Vertical Cell Rib Baffles
+  const intakeVerts: number[] = [];
+  const intakeBase: number[] = [];
+  const intakeMeta: Array<{ u: number; v: number; spanIdx: number }> = [];
+  const intakeIndices: number[] = [];
+
+  if (!isAI) {
+    const sampleSurface = (i: number, j: number) => {
+      const idx = (i * stride + j) * 3;
+      return {
+        tx: topBase[idx],
+        ty: topBase[idx + 1],
+        tz: topBase[idx + 2],
+        bx: botBase[idx],
+        by: botBase[idx + 1],
+        bz: botBase[idx + 2],
+      };
+    };
+
+    const pushIntakeVert = (x: number, y: number, z: number, u: number, v: number, spanIdx: number) => {
+      const vi = intakeVerts.length / 3;
+      intakeVerts.push(x, y, z);
+      intakeBase.push(x, y, z);
+      intakeMeta.push({ u, v, spanIdx });
+      return vi;
+    };
+
+    for (let c = 2; c < numCells - 2; c++) {
+      const iL = c * subPerCell;
+      const iR = (c + 1) * subPerCell;
+      const uL = (iL / spanSegs) * 2 - 1;
+      const uR = (iR / spanSegs) * 2 - 1;
+
+      // Internal vertical airfoil rib walls flanking each open intake cell (j = 0..3 => v = 0..0.1875)
+      for (const [edgeI, edgeU] of [
+        [iL, uL],
+        [iR, uR],
+      ] as const) {
+        for (let j = 0; j < 3; j++) {
+          const v0 = j / chordSegs;
+          const v1 = (j + 1) / chordSegs;
+          const s0 = sampleSurface(edgeI, j);
+          const s1 = sampleSurface(edgeI, j + 1);
+          const inset = 0.006;
+          const leadPush = j === 0 ? 0.01 : 0.0;
+          const a = pushIntakeVert(s0.tx, s0.ty - inset, s0.tz + leadPush, edgeU, v0, edgeI);
+          const b = pushIntakeVert(s1.tx, s1.ty - inset, s1.tz, edgeU, v1, edgeI);
+          const d = pushIntakeVert(s0.bx, s0.by + inset, s0.bz + leadPush, edgeU, v0, edgeI);
+          const e = pushIntakeVert(s1.bx, s1.by + inset, s1.bz, edgeU, v1, edgeI);
+          intakeIndices.push(a, b, d, b, e, d);
+        }
+      }
+
+      // Dark curved internal cell back-baffle inside v = 0.1875 so intakes read as deep hollow pockets
+      for (let sub = 0; sub < subPerCell; sub++) {
+        const i0 = iL + sub;
+        const i1 = i0 + 1;
+        const u0 = (i0 / spanSegs) * 2 - 1;
+        const u1 = (i1 / spanSegs) * 2 - 1;
+        const s0Back = sampleSurface(i0, 3);
+        const s1Back = sampleSurface(i1, 3);
+        const pTop0 = pushIntakeVert(
+          s0Back.tx,
+          s0Back.ty - 0.012,
+          s0Back.tz,
+          u0,
+          3 / chordSegs,
+          i0
+        );
+        const pTop1 = pushIntakeVert(
+          s1Back.tx,
+          s1Back.ty - 0.012,
+          s1Back.tz,
+          u1,
+          3 / chordSegs,
+          i1
+        );
+        const pBot0 = pushIntakeVert(
+          s0Back.bx,
+          s0Back.by + 0.012,
+          s0Back.bz,
+          u0,
+          3 / chordSegs,
+          i0
+        );
+        const pBot1 = pushIntakeVert(
+          s1Back.bx,
+          s1Back.by + 0.012,
+          s1Back.bz,
+          u1,
+          3 / chordSegs,
+          i1
+        );
+        intakeIndices.push(pTop0, pTop1, pBot0, pTop1, pBot1, pBot0);
+      }
+    }
+  }
+
+  const intakeGeo = new THREE.BufferGeometry();
+  const intakeMat = new THREE.MeshStandardMaterial({
+    color: 0x0b1220,
+    roughness: 0.88,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  let intakeMesh: THREE.Mesh | null = null;
+  if (!isAI && intakeIndices.length > 0) {
+    intakeGeo.setAttribute('position', new THREE.Float32BufferAttribute(intakeVerts, 3));
+    intakeGeo.setIndex(intakeIndices);
+    intakeGeo.computeVertexNormals();
+    intakeMesh = new THREE.Mesh(intakeGeo, intakeMat);
+    riserPivot.add(intakeMesh);
+  }
 
   function getWingAttachPoint(cell: number, zFrac: number) {
     const u = (cell / numCells) * 2 - 1;
@@ -2121,6 +2249,8 @@ export function createParagliderModel(
     brakeLeadMat,
     topGeo,
     botGeo,
+    intakeGeo,
+    intakeMat,
   ];
 
   function buildCascadeLines(
@@ -2260,8 +2390,12 @@ export function createParagliderModel(
         if (v > 0.55) {
           const te = (v - 0.55) / 0.45;
           const drop = brakeInput * 0.68 * te * te;
-          ty -= drop;
-          by -= drop;
+          const flutter =
+            v > 0.78
+              ? (1 - c) * Math.sin(time * 8.5 + i * 0.55) * 0.0085 * ((v - 0.78) / 0.22)
+              : 0;
+          ty -= drop - flutter;
+          by -= drop - flutter;
           tz += brakeInput * 0.16 * te;
           bz += brakeInput * 0.16 * te;
         }
@@ -2285,6 +2419,44 @@ export function createParagliderModel(
     }
     pTop.needsUpdate = true;
     pBot.needsUpdate = true;
+
+    if (intakeMesh && intakeMeta.length > 0) {
+      const pIntake = intakeGeo.attributes.position as THREE.BufferAttribute;
+      for (let k = 0; k < intakeMeta.length; k++) {
+        const meta = intakeMeta[k];
+        let ix = intakeBase[k * 3];
+        let iy = intakeBase[k * 3 + 1];
+        let iz = intakeBase[k * 3 + 2];
+        let tuck = 0;
+        if (
+          collapseAmt > 0.01 &&
+          ((collapseSide < 0 && meta.u < -0.3) || (collapseSide > 0 && meta.u > 0.3))
+        ) {
+          tuck = collapseAmt * Math.min(1, (Math.abs(meta.u) - 0.3) / 0.7);
+        }
+        if (tuck > 0) {
+          const flap = Math.sin(time * 20 + meta.spanIdx * 0.4) * 0.12 * tuck;
+          ix *= 1 - tuck * 0.46;
+          iy -= tuck * 1.55 + flap;
+          iz += tuck * 0.95;
+        }
+        if (c > 0.001) {
+          [ix, iy, iz] = computeCrashCanopyOffset(
+            ix,
+            iy,
+            iz,
+            meta.u,
+            meta.v,
+            meta.spanIdx,
+            c,
+            collapseSide
+          );
+        }
+        pIntake.setXYZ(k, ix, iy, iz);
+      }
+      pIntake.needsUpdate = true;
+    }
+
     if (c > 0.05 || collapseAmt > 0.05) {
       topGeo.computeVertexNormals();
       botGeo.computeVertexNormals();
@@ -2335,6 +2507,9 @@ export function createParagliderModel(
     setCanopyTranslucency: (amount: number) => {
       botUniforms.uTranslucency.value = Math.max(0.1, Math.min(0.85, amount));
       botMat.emissiveIntensity = 0.002 + amount * 0.01;
+    },
+    setSunDirection: (dir: THREE.Vector3) => {
+      botUniforms.uSunDir.value.copy(dir).normalize();
     },
     dispose: () => {
       topMat.map?.dispose();

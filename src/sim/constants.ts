@@ -11,9 +11,119 @@ export const PILOT_STAND_H = 0.96;
 export type WeatherKey = 'spring_morning' | 'noon_thermal' | 'golden_hour' | 'pro_gusty';
 export type FlightMode = 'free' | 'mission';
 export type WingPaletteKey = 'sunset' | 'zagros' | 'neon' | 'persian';
+export type GraphicsQuality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
+export type FlightHudMode = 'full' | 'minimal' | 'hidden';
 export type FlightPhase = 'MENU' | 'GROUND' | 'FLYING' | 'LANDED' | 'CRASHED';
 export type GameScreenState = 'title' | 'playing' | 'paused' | 'gameover';
 export type CameraMode = 0 | 1 | 2 | 3;
+
+export interface GraphicsQualityProfile {
+  key: GraphicsQuality;
+  label: string;
+  shortLabel: string;
+  desc: string;
+  maxPixelRatio: number;
+  shadowsEnabled: boolean;
+  shadowMapSize: number;
+  bloomEnabled: boolean;
+  cloudDensity: number;
+}
+
+export const GRAPHICS_QUALITY_PRESETS: Record<GraphicsQuality, GraphicsQualityProfile> = {
+  auto: {
+    key: 'auto',
+    label: 'خودکار (پیشنهادی)',
+    shortLabel: 'خودکار',
+    desc: 'تنظیم هوشمند بر اساس توان گرافیکی دستگاه',
+    maxPixelRatio: 1.75,
+    shadowsEnabled: true,
+    shadowMapSize: 2048,
+    bloomEnabled: true,
+    cloudDensity: 1.0,
+  },
+  low: {
+    key: 'low',
+    label: 'سبک (Performance)',
+    shortLabel: 'سبک',
+    desc: 'نرخ فریم حداکثری، بدون سایه و افکت پس‌پردازش',
+    maxPixelRatio: 1.0,
+    shadowsEnabled: false,
+    shadowMapSize: 1024,
+    bloomEnabled: false,
+    cloudDensity: 0.45,
+  },
+  medium: {
+    key: 'medium',
+    label: 'متوسط (Balanced)',
+    shortLabel: 'متوسط',
+    desc: 'تعادل میان وضوح تصویر و نرمی اجرا',
+    maxPixelRatio: 1.35,
+    shadowsEnabled: true,
+    shadowMapSize: 1024,
+    bloomEnabled: false,
+    cloudDensity: 0.75,
+  },
+  high: {
+    key: 'high',
+    label: 'بالا (High HD)',
+    shortLabel: 'بالا',
+    desc: 'سایه‌های نرم و نورپردازی اتمسفریک کامل',
+    maxPixelRatio: 1.75,
+    shadowsEnabled: true,
+    shadowMapSize: 2048,
+    bloomEnabled: true,
+    cloudDensity: 1.0,
+  },
+  ultra: {
+    key: 'ultra',
+    label: 'نهایی (Ultra)',
+    shortLabel: 'نهایی',
+    desc: 'حداکثر رزولوشن، سایه‌های دقیق و ابرهای متراکم',
+    maxPixelRatio: 2.0,
+    shadowsEnabled: true,
+    shadowMapSize: 2048,
+    bloomEnabled: true,
+    cloudDensity: 1.0,
+  },
+};
+
+export interface ResolvedGraphicsSettings {
+  effectiveTier: Exclude<GraphicsQuality, 'auto'>;
+  pixelRatio: number;
+  shadowsEnabled: boolean;
+  shadowMapSize: number;
+  bloomEnabled: boolean;
+  cloudDensity: number;
+}
+
+export function resolveGraphicsProfile(
+  quality: GraphicsQuality,
+  isSoftwareGl: boolean,
+  devicePixelRatio = 1
+): ResolvedGraphicsSettings {
+  const safeDpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  if (isSoftwareGl && quality === 'auto') {
+    return {
+      effectiveTier: 'low',
+      pixelRatio: 1,
+      shadowsEnabled: false,
+      shadowMapSize: 1024,
+      bloomEnabled: false,
+      cloudDensity: 0.55,
+    };
+  }
+  const effectiveTier: Exclude<GraphicsQuality, 'auto'> =
+    quality === 'auto' ? (safeDpr > 1.5 ? 'high' : 'high') : quality;
+  const preset = GRAPHICS_QUALITY_PRESETS[effectiveTier];
+  return {
+    effectiveTier,
+    pixelRatio: isSoftwareGl ? 1 : Math.min(safeDpr, preset.maxPixelRatio),
+    shadowsEnabled: !isSoftwareGl && preset.shadowsEnabled,
+    shadowMapSize: preset.shadowMapSize,
+    bloomEnabled: !isSoftwareGl && preset.bloomEnabled,
+    cloudDensity: preset.cloudDensity,
+  };
+}
 
 export interface WeatherPreset {
   key: WeatherKey;

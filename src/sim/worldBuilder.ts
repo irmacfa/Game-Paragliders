@@ -12,12 +12,23 @@ import {
 } from './constants';
 import { ThermalData } from './physics';
 import { createParagliderModel, ParagliderModel } from './paragliderModel';
+import {
+  createHighwayTrafficSchedule,
+  getHighwayTangentAndNormal,
+  getHighwayZ,
+  HIGHWAY_MAX_X,
+  HIGHWAY_MIN_X,
+  HighwayTrafficState,
+  sampleHighwayPose,
+} from './highway';
 import { getTerrainHeight, getTerrainNormalTuple, ROAD_CONTROL_POINTS, smoothstep } from './terrain';
 import {
   createAsphaltTexture,
   createBrickTexture,
   createCanopyTexture,
   createGravelApronTexture,
+  createHighwayAsphaltTexture,
+  createHighwayGantrySignTexture,
   createLimestoneRockTextures,
   createPilotSuitTextures,
   createTakeoffMatTexture,
@@ -27,11 +38,8 @@ import {
   generateSatelliteTexture,
 } from './textures';
 
-export interface HighwayCar {
+export interface HighwayCar extends HighwayTrafficState {
   mesh: THREE.Group;
-  t: number;
-  dir: number;
-  speed: number;
 }
 
 export interface HawkActor {
@@ -87,7 +95,12 @@ export interface WorldHandles {
   checkpointMeshes: THREE.Mesh[];
   moteGeo: THREE.BufferGeometry;
   moteOffsets: THREE.Vector3[];
-  rebuildCloudsAndThermals: (weatherKey: WeatherKey, thermals: ReadonlyArray<ThermalData>, showThermals: boolean) => void;
+  rebuildCloudsAndThermals: (
+    weatherKey: WeatherKey,
+    thermals: ReadonlyArray<ThermalData>,
+    showThermals: boolean,
+    cloudDensity?: number
+  ) => void;
   rebuildMissionGates: (checkpoints: ReadonlyArray<{ x: number; y: number; z: number; r: number }>) => void;
   updateAtmosphere: (simTime: number) => void;
 }
@@ -384,14 +397,22 @@ float cirrusFbm(vec2 p) {
 void main() {
   vec3 d = normalize(vWorldDir);
   float h = clamp(d.y, 0.0, 1.0);
-  vec3 col = mix(horizonColor, topColor, pow(h, 0.48));
-  float mistBand = exp(-abs(d.y) * 12.5) * 0.28;
-  col = mix(col, horizonColor * 1.08, mistBand);
+  float rayleighCurve = pow(h, 0.52);
+  vec3 col = mix(horizonColor, topColor, rayleighCurve);
 
-  // Henyey-Greenstein Mie solar aureole & crisp sun disc
+  // Directional atmospheric scatter near horizon & Zagros ground bounce below horizon
   vec3 sDir = normalize(sunDir);
   float s = max(dot(d, sDir), 0.0);
-  float mieGlow = pow(s, 6.0) * 0.26 + pow(s, 48.0) * 0.55;
+  float horizonBand = exp(-abs(d.y) * 10.5);
+  float sunHorizonWarmth = pow(max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(sDir.x, 0.0, sDir.z))), 0.0), 3.0);
+  vec3 warmScatter = mix(horizonColor * 1.06, sunColor * 0.92 + horizonColor * 0.28, sunHorizonWarmth * 0.65);
+  col = mix(col, warmScatter, horizonBand * 0.42);
+  if (d.y < 0.0) {
+    col = mix(col, horizonColor * 0.52, clamp(-d.y * 3.0, 0.0, 1.0));
+  }
+
+  // Henyey-Greenstein Mie solar aureole & crisp sun disc
+  float mieGlow = pow(s, 5.0) * 0.24 + pow(s, 36.0) * 0.52 + pow(s, 180.0) * 0.45;
   col += sunColor * mieGlow;
   col += sunColor * smoothstep(0.99915, 0.99988, s) * 2.25;
 
@@ -400,7 +421,7 @@ void main() {
     vec2 cloudUv = d.xz / (d.y + 0.16) * 1.35 + vec2(uTime * 0.008, uTime * 0.004);
     float wisp = cirrusFbm(cloudUv * vec2(1.0, 2.2));
     float streak = cirrusFbm(cloudUv * 2.6 + vec2(wisp * 1.4, -uTime * 0.003));
-    float cloudMask = smoothstep(0.49, 0.84, wisp * 0.62 + streak * 0.38);
+    float cloudMask = smoothstep(0.48, 0.84, wisp * 0.62 + streak * 0.38);
     float fadeHoriz = smoothstep(0.03, 0.24, d.y);
     vec3 cloudCol = mix(vec3(0.96, 0.98, 1.0), sunColor * 1.12, pow(s, 3.0) * 0.65);
     col = mix(col, cloudCol, cloudMask * fadeHoriz * uCirrusOpacity);
@@ -628,12 +649,18 @@ void main() {
   valleyMistPlane.position.set(0, 26, 2350);
   scene.add(valleyMistPlane);
 
-  // Roads & traffic
+  // Roads & Kermanshah-Ravansar Divided Highway + Busy Multi-Lane Traffic
   const highwayCars: HighwayCar[] = [];
   const highwayPoints: THREE.Vector3[] = [];
   const asphaltTex = createAsphaltTexture(maxAnisotropy);
+  const highwayAsphaltTex = createHighwayAsphaltTexture(maxAnisotropy);
 
-  function buildRibbonRoad(points: THREE.Vector3[], width: number, dashed: boolean) {
+  function buildRibbonRoad(
+    points: THREE.Vector3[],
+    width: number,
+    tex: THREE.Texture,
+    uvScale: number
+  ) {
     const rPos: number[] = [];
     const rUvs: number[] = [];
     const rIndices: number[] = [];
@@ -648,10 +675,10 @@ void main() {
       const tan = new THREE.Vector3().subVectors(next, prev).normalize();
       const side = new THREE.Vector3().crossVectors(tan, up).normalize().multiplyScalar(width * 0.5);
       rPos.push(p.x - side.x, p.y, p.z - side.z, p.x + side.x, p.y, p.z + side.z);
-      rUvs.push(0, distAcc * 0.04, 1, distAcc * 0.04);
+      rUvs.push(0, distAcc * uvScale, 1, distAcc * uvScale);
       if (i < points.length - 1) {
         const b = i * 2;
-        rIndices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        rIndices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
       }
     }
     const rGeo = new THREE.BufferGeometry();
@@ -660,31 +687,19 @@ void main() {
     rGeo.setIndex(rIndices);
     rGeo.computeVertexNormals();
     const rMat = new THREE.MeshStandardMaterial({
-      map: asphaltTex,
-      roughness: 0.85,
+      map: tex,
+      roughness: 0.84,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
     const rMesh = new THREE.Mesh(rGeo, rMat);
     rMesh.receiveShadow = true;
     scene.add(rMesh);
-
-    if (dashed) {
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(
-        points.map((p) => new THREE.Vector3(p.x, p.y + 0.14, p.z))
-      );
-      const centerLine = new THREE.Line(
-        lineGeo,
-        new THREE.LineDashedMaterial({ color: 0xfbbf24, dashSize: 16, gapSize: 14 })
-      );
-      centerLine.computeLineDistances();
-      scene.add(centerLine);
-    }
   }
 
   const veysRoadPts = sampleSwitchbackRoad(200);
-  buildRibbonRoad(veysRoadPts, 8.8, false);
+  buildRibbonRoad(veysRoadPts, 8.8, asphaltTex, 0.04);
 
   const postGeo = new THREE.BoxGeometry(0.22, 0.9, 0.22);
   const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5, roughness: 0.4 });
@@ -706,42 +721,324 @@ void main() {
   posts.computeBoundingSphere();
   scene.add(posts);
 
+  // Kermanshah-Ravansar 4-Lane Divided Expressway (8.4km traffic loop + 10.8km terrain ribbon)
   for (let x = -5400; x <= 5400; x += 90) {
-    const z = 2180 + x * 0.16;
-    highwayPoints.push(new THREE.Vector3(x, getTerrainHeight(x, z) + 0.45, z));
+    const z = getHighwayZ(x);
+    highwayPoints.push(new THREE.Vector3(x, getTerrainHeight(x, z) + 0.68, z));
   }
-  buildRibbonRoad(highwayPoints, 21, true);
+  buildRibbonRoad(highwayPoints, 28, highwayAsphaltTex, 0.05);
 
-  const carColors = [0xf8fafc, 0x64748b, 0xdc2626, 0x1e293b, 0x2563eb, 0xf59e0b];
-  for (let i = 0; i < 18; i++) {
-    const g = new THREE.Group();
-    const isTruck = i % 5 === 0;
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(isTruck ? 2.5 : 2.1, isTruck ? 2.6 : 1.35, isTruck ? 9.2 : 4.5),
-      new THREE.MeshStandardMaterial({
-        color: isTruck ? 0xe2e8f0 : carColors[i % carColors.length],
-        roughness: 0.35,
-      })
+  // Veys Turnoff Junction Apron & Deceleration Flare at (-450, 2108)
+  const juncX = -450;
+  const juncZ = getHighwayZ(juncX);
+  const { tangentX: jTanX, tangentZ: jTanZ, normalX: jNormX, normalZ: jNormZ } =
+    getHighwayTangentAndNormal(juncX);
+  const juncYaw = Math.atan2(jTanX, jTanZ);
+  const juncApronGeo = new THREE.PlaneGeometry(18, 36);
+  juncApronGeo.rotateX(-Math.PI / 2);
+  const juncApron = new THREE.Mesh(
+    juncApronGeo,
+    new THREE.MeshStandardMaterial({
+      color: 0x262b33,
+      roughness: 0.86,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    })
+  );
+  juncApron.rotation.y = juncYaw;
+  juncApron.position.set(
+    juncX - jNormX * 15,
+    getTerrainHeight(juncX, juncZ) + 0.62,
+    juncZ - jNormZ * 15
+  );
+  juncApron.receiveShadow = true;
+  scene.add(juncApron);
+
+  // Concrete New Jersey Median Barrier along the center of Kermanshah-Ravansar Expressway
+  const barrierPositions: number[] = [];
+  const barrierNormals: number[] = [];
+  const barrierIndices: number[] = [];
+  for (let i = 0; i < highwayPoints.length; i++) {
+    const p = highwayPoints[i];
+    const { normalX, normalZ } = getHighwayTangentAndNormal(p.x);
+    const hw = 0.58;
+    const hTop = 1.05;
+    barrierPositions.push(
+      p.x - normalX * hw, p.y, p.z - normalZ * hw,
+      p.x - normalX * 0.24, p.y + hTop, p.z - normalZ * 0.24,
+      p.x + normalX * 0.24, p.y + hTop, p.z + normalZ * 0.24,
+      p.x + normalX * hw, p.y, p.z + normalZ * hw
     );
-    body.position.y = isTruck ? 1.5 : 0.9;
-    body.castShadow = true;
-    g.add(body);
-    if (!isTruck) {
-      const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(1.85, 0.75, 2.3),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15 })
-      );
-      cabin.position.set(0, 1.85, -0.2);
-      g.add(cabin);
+    barrierNormals.push(
+      -normalX, 0.35, -normalZ,
+      0, 1, 0,
+      0, 1, 0,
+      normalX, 0.35, normalZ
+    );
+    if (i < highwayPoints.length - 1) {
+      const b = i * 4;
+      const nb = (i + 1) * 4;
+      for (let s = 0; s < 3; s++) {
+        barrierIndices.push(b + s, nb + s, b + s + 1, b + s + 1, nb + s, nb + s + 1);
+      }
     }
+  }
+  const barrierGeo = new THREE.BufferGeometry();
+  barrierGeo.setAttribute('position', new THREE.Float32BufferAttribute(barrierPositions, 3));
+  barrierGeo.setAttribute('normal', new THREE.Float32BufferAttribute(barrierNormals, 3));
+  barrierGeo.setIndex(barrierIndices);
+  const barrierMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 });
+  const barrierMesh = new THREE.Mesh(barrierGeo, barrierMat);
+  barrierMesh.castShadow = true;
+  barrierMesh.receiveShadow = true;
+  scene.add(barrierMesh);
+
+  // Twin-Arm Median Streetlight Poles along central Bireymond stretch
+  const lightPoleCount = 44;
+  const lightPoleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.35 });
+  const lightGlowMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.9,
+    roughness: 0.25,
+  });
+  const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.16, 10.5, 6), lightPoleMat, lightPoleCount);
+  const armInst = new THREE.InstancedMesh(new THREE.BoxGeometry(5.6, 0.14, 0.16), lightPoleMat, lightPoleCount);
+  const lampInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.22, 0.42), lightGlowMat, lightPoleCount * 2);
+
+  for (let i = 0; i < lightPoleCount; i++) {
+    const lx = -2800 + i * 130;
+    const lz = getHighwayZ(lx);
+    const ly = getTerrainHeight(lx, lz) + 0.52;
+    const { tangentX, tangentZ, normalX, normalZ } = getHighwayTangentAndNormal(lx);
+    const yaw = Math.atan2(tangentX, tangentZ);
+
+    dummy.position.set(lx, ly + 5.25, lz);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    poleInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(lx, ly + 10.3, lz);
+    dummy.rotation.set(0, yaw - Math.PI / 2, 0);
+    dummy.updateMatrix();
+    armInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(lx + normalX * 2.55, ly + 10.22, lz + normalZ * 2.55);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.updateMatrix();
+    lampInst.setMatrixAt(i * 2, dummy.matrix);
+
+    dummy.position.set(lx - normalX * 2.55, ly + 10.22, lz - normalZ * 2.55);
+    dummy.updateMatrix();
+    lampInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+  }
+  poleInst.computeBoundingSphere();
+  armInst.computeBoundingSphere();
+  lampInst.computeBoundingSphere();
+  scene.add(poleInst, armInst, lampInst);
+
+  // Two Iranian Emerald-Green Overhead Highway Gantry Signs ("کرمانشاه <-> روانسر")
+  const gantrySteelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.35 });
+  const buildHighwayGantry = (gx: number, variant: 'route' | 'junction') => {
+    const gz = getHighwayZ(gx);
+    const gy = getTerrainHeight(gx, gz) + 0.52;
+    const { tangentX, tangentZ } = getHighwayTangentAndNormal(gx);
+    const gantry = new THREE.Group();
+    gantry.position.set(gx, gy, gz);
+    gantry.rotation.y = Math.atan2(tangentX, tangentZ) - Math.PI / 2;
+
+    const legGeo = new THREE.CylinderGeometry(0.24, 0.32, 9.6, 8);
+    for (const sideZ of [-14.2, 14.2]) {
+      const leg = new THREE.Mesh(legGeo, gantrySteelMat);
+      leg.position.set(0, 4.8, sideZ);
+      leg.castShadow = true;
+      gantry.add(leg);
+    }
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.9, 29.2), gantrySteelMat);
+    truss.position.set(0, 9.2, 0);
+    truss.castShadow = true;
+    gantry.add(truss);
+
+    const signTex = createHighwayGantrySignTexture(maxAnisotropy, variant);
+    const signMat = new THREE.MeshStandardMaterial({
+      map: signTex,
+      roughness: 0.38,
+      metalness: 0.05,
+    });
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.6, 13.5), [
+      signMat,
+      signMat,
+      gantrySteelMat,
+      gantrySteelMat,
+      gantrySteelMat,
+      gantrySteelMat,
+    ]);
+    signBoard.position.set(0, 9.1, 0);
+    gantry.add(signBoard);
+    scene.add(gantry);
+  };
+  buildHighwayGantry(-465, 'junction');
+  buildHighwayGantry(-75, 'route');
+  buildHighwayGantry(480, 'route');
+
+  // Shared Geometries & Materials for 64 Multi-Part Vehicles (Cars, SUVs, Pickups, Trucks, Buses)
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 10);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.45 });
+  const bumperMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xfef9c3,
+    emissiveIntensity: 1.5,
+  });
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: 0xef4444,
+    emissive: 0xdc2626,
+    emissiveIntensity: 1.4,
+  });
+  const carShadowGeo = new THREE.PlaneGeometry(3.2, 6.2);
+  carShadowGeo.rotateX(-Math.PI / 2);
+  const carShadowMat = new THREE.MeshBasicMaterial({
+    color: 0x000000,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+
+  const sedanGeo = new THREE.BoxGeometry(2.05, 0.86, 4.75);
+  const sedanCabGeo = new THREE.BoxGeometry(1.78, 0.66, 2.35);
+  const suvGeo = new THREE.BoxGeometry(2.18, 1.04, 5.15);
+  const suvCabGeo = new THREE.BoxGeometry(1.94, 0.78, 3.05);
+  const pickupCabGeo = new THREE.BoxGeometry(2.08, 1.38, 2.15);
+  const pickupBedGeo = new THREE.BoxGeometry(2.12, 0.84, 2.75);
+  const truckCabGeo = new THREE.BoxGeometry(2.55, 2.5, 2.7);
+  const truckTrailerGeo = new THREE.BoxGeometry(2.72, 2.95, 9.6);
+  const busBodyGeo = new THREE.BoxGeometry(2.68, 2.75, 11.8);
+  const busGlassGeo = new THREE.BoxGeometry(2.72, 0.96, 10.6);
+  const lampGeo = new THREE.BoxGeometry(0.42, 0.24, 0.14);
+
+  const sedanPalette = [0xf8fafc, 0x94a3b8, 0xfbbf24, 0xdc2626, 0x1e293b, 0x2563eb, 0x475569];
+  const suvPalette = [0xf8fafc, 0x1e293b, 0x64748b, 0x7c2d12, 0x334155];
+  const truckPalette = [0xf8fafc, 0xe2e8f0, 0x0284c7, 0xdc2626, 0xca8a04];
+  const busPalette = [0x0ea5e9, 0xf8fafc, 0x1d4ed8, 0xd97706];
+
+  const paintMats = new Map<number, THREE.MeshStandardMaterial>();
+  const getPaintMat = (hex: number, roughness = 0.28) => {
+    let m = paintMats.get(hex);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color: hex, roughness, metalness: 0.22 });
+      paintMats.set(hex, m);
+    }
+    return m;
+  };
+
+  const trafficSchedule = createHighwayTrafficSchedule(22);
+  trafficSchedule.forEach((sched, idx) => {
+    const g = new THREE.Group();
+    const shadow = new THREE.Mesh(carShadowGeo, carShadowMat);
+    shadow.position.y = 0.04;
+
+    const addWheels = (zOffsets: number[], xOff: number) => {
+      for (const wz of zOffsets) {
+        for (const wx of [-xOff, xOff]) {
+          const w = new THREE.Mesh(wheelGeo, wheelMat);
+          w.position.set(wx, 0.42, wz);
+          g.add(w);
+        }
+      }
+    };
+    const addLights = (frontZ: number, rearZ: number, xOff: number, yPos: number) => {
+      for (const lx of [-xOff, xOff]) {
+        const hl = new THREE.Mesh(lampGeo, headlightMat);
+        hl.position.set(lx, yPos, frontZ);
+        const tl = new THREE.Mesh(lampGeo, taillightMat);
+        tl.position.set(lx, yPos, rearZ);
+        g.add(hl, tl);
+      }
+    };
+
+    if (sched.kind === 'truck') {
+      const cabMat = getPaintMat(truckPalette[idx % truckPalette.length], 0.35);
+      const trailerMat = getPaintMat(idx % 3 === 0 ? 0xcbd5e1 : 0xf1f5f9, 0.6);
+      const cab = new THREE.Mesh(truckCabGeo, cabMat);
+      cab.position.set(0, 1.85, 4.6);
+      cab.castShadow = true;
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.9, 0.14), glassMat);
+      windshield.position.set(0, 2.2, 5.95);
+      const trailer = new THREE.Mesh(truckTrailerGeo, trailerMat);
+      trailer.position.set(0, 2.2, -1.75);
+      trailer.castShadow = true;
+      shadow.scale.set(1.15, 1, 2.15);
+      g.add(shadow, cab, windshield, trailer);
+      addWheels([4.5, 0.4, -4.8], 1.25);
+      addLights(6.0, -6.58, 0.95, 0.92);
+    } else if (sched.kind === 'bus') {
+      const busMat = getPaintMat(busPalette[idx % busPalette.length], 0.28);
+      const body = new THREE.Mesh(busBodyGeo, busMat);
+      body.position.set(0, 1.88, 0);
+      body.castShadow = true;
+      const windows = new THREE.Mesh(busGlassGeo, glassMat);
+      windows.position.set(0, 2.28, 0.2);
+      shadow.scale.set(1.1, 1, 2.05);
+      g.add(shadow, body, windows);
+      addWheels([3.9, -3.7], 1.24);
+      addLights(5.94, -5.94, 0.95, 0.95);
+    } else if (sched.kind === 'pickup') {
+      const isNissanBlue = idx % 2 === 0;
+      const bodyMat = getPaintMat(isNissanBlue ? 0x1d4ed8 : 0xf8fafc, 0.34);
+      const cab = new THREE.Mesh(pickupCabGeo, bodyMat);
+      cab.position.set(0, 1.18, 0.95);
+      cab.castShadow = true;
+      const bed = new THREE.Mesh(pickupBedGeo, bodyMat);
+      bed.position.set(0, 0.92, -1.45);
+      bed.castShadow = true;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.58, 1.45), glassMat);
+      glass.position.set(0, 1.48, 0.98);
+      shadow.scale.set(0.95, 1, 0.9);
+      g.add(shadow, cab, bed, glass);
+      addWheels([1.52, -1.55], 0.98);
+      addLights(2.06, -2.84, 0.72, 0.86);
+    } else if (sched.kind === 'suv') {
+      const bodyMat = getPaintMat(suvPalette[idx % suvPalette.length], 0.25);
+      const body = new THREE.Mesh(suvGeo, bodyMat);
+      body.position.set(0, 0.98, 0);
+      body.castShadow = true;
+      const cab = new THREE.Mesh(suvCabGeo, glassMat);
+      cab.position.set(0, 1.76, -0.35);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.14, 2.8), bodyMat);
+      roof.position.set(0, 2.18, -0.35);
+      g.add(shadow, body, cab, roof);
+      addWheels([1.62, -1.62], 1.02);
+      addLights(2.6, -2.6, 0.76, 0.96);
+    } else {
+      const bodyMat = getPaintMat(sedanPalette[idx % sedanPalette.length], 0.26);
+      const body = new THREE.Mesh(sedanGeo, bodyMat);
+      body.position.set(0, 0.86, 0);
+      body.castShadow = true;
+      const cab = new THREE.Mesh(sedanCabGeo, glassMat);
+      cab.position.set(0, 1.54, -0.2);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.1, 1.85), bodyMat);
+      roof.position.set(0, 1.88, -0.25);
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.24, 4.86), bumperMat);
+      bumper.position.set(0, 0.52, 0);
+      g.add(shadow, body, cab, roof, bumper);
+      addWheels([1.45, -1.45], 0.96);
+      addLights(2.42, -2.42, 0.72, 0.82);
+    }
+
+    const pose = sampleHighwayPose(sched.t, sched.dir, sched.laneOffset);
+    g.position.set(pose.x, getTerrainHeight(pose.x, pose.z) + 0.7, pose.z);
+    g.rotation.y = pose.yaw;
     scene.add(g);
     highwayCars.push({
+      ...sched,
       mesh: g,
-      t: Math.random(),
-      dir: i % 2 === 0 ? 1 : -1,
-      speed: (isTruck ? 0.0055 : 0.009) + Math.random() * 0.005,
     });
-  }
+  });
+  void HIGHWAY_MIN_X;
+  void HIGHWAY_MAX_X;
 
   // Landmarks
   const windsocks: THREE.Group[] = [];
@@ -1262,8 +1559,8 @@ void main() {
   bag.castShadow = true;
   scene.add(bag);
 
-  const signX = TAKEOFF_POS.x + 15;
-  const signZ = TAKEOFF_POS.z - 14;
+  const signX = TAKEOFF_POS.x + 19.5;
+  const signZ = TAKEOFF_POS.z - 9.5;
   const signY = getTerrainHeight(signX, signZ);
   const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 8), stoneMat);
   signPole.position.set(signX, signY + 1.2, signZ);
@@ -1274,7 +1571,7 @@ void main() {
     new THREE.MeshStandardMaterial({ map: createTakeoffSignTexture(maxAnisotropy) })
   );
   signBoard.position.set(signX, signY + 2.2, signZ);
-  signBoard.rotation.y = -0.35;
+  signBoard.rotation.y = -0.45;
   signBoard.castShadow = true;
   scene.add(signBoard);
 
@@ -1330,16 +1627,16 @@ void main() {
   lzGroup.add(bullseye);
 
   const beacon = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5, 4.0, 260, 16, 1, true),
+    new THREE.CylinderGeometry(24, 27, 4.5, 36, 1, true),
     new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.07,
       side: THREE.DoubleSide,
       depthWrite: false,
     })
   );
-  beacon.position.y = 130;
+  beacon.position.y = 2.25;
   lzGroup.add(beacon);
   scene.add(lzGroup);
 
@@ -1491,6 +1788,7 @@ void main() {
     if (Math.hypot(x - TAKEOFF_POS.x, z - TAKEOFF_POS.z) < 115) continue;
     if (Math.hypot(x - LZ_POS.x, z - LZ_POS.z) < 165) continue;
     if (Math.hypot(x - SHRINE_POS.x, z - SHRINE_POS.z) < 68) continue;
+    if (Math.abs(z - getHighwayZ(x)) < 32) continue;
     const y = getTerrainHeight(x, z);
     if (
       Math.abs(getTerrainHeight(x + 6, z) - y) + Math.abs(getTerrainHeight(x, z + 6) - y) > 5.8 ||
@@ -1546,7 +1844,7 @@ void main() {
   crownsC.computeBoundingSphere();
   scene.add(trunks, crownsA, crownsB, crownsC);
 
-  // Tall Zagros Cypress windbreak rows along Bireymond orchards & highway
+  // Tall Zagros Cypress windbreak rows along Bireymond orchards & Kermanshah-Ravansar highway shoulders
   const cypressCount = 150;
   const valleyCypress = new THREE.InstancedMesh(cypGeo, cypMat, cypressCount);
   valleyCypress.castShadow = true;
@@ -1563,7 +1861,7 @@ void main() {
       lane === 0
         ? VILLAGE_POS.z - 140 + (i % 6) * 24
         : lane === 1
-          ? 2140 + tx * 0.16 + ((i % 2) === 0 ? -24 : 24)
+          ? getHighwayZ(tx) + ((i % 2) === 0 ? -27 : 27)
           : LZ_POS.z + 180 + Math.floor(i / 25) * 40;
     const ty = getTerrainHeight(tx, tz);
     const cSc = 1.05 + (i % 4) * 0.22;
@@ -1584,6 +1882,7 @@ void main() {
     const z = Math.cos(i * 9.47 + 0.4) * 1800 + 480;
     if (Math.hypot(x - TAKEOFF_POS.x, z - TAKEOFF_POS.z) < 35) continue;
     if (Math.hypot(x - LZ_POS.x, z - LZ_POS.z) < 75) continue;
+    if (Math.abs(z - getHighwayZ(x)) < 26) continue;
     const y = getTerrainHeight(x, z);
     if (y > 680) continue;
     const sc = 0.72 + (i % 5) * 0.26;
@@ -1749,19 +2048,33 @@ void main() {
   });
   hawkGeo.rotateX(Math.PI / 2);
 
+  const thermalRingMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.1 });
+  const hawkMat = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.8 });
+
   function rebuildCloudsAndThermals(
     weatherKey: WeatherKey,
     thermals: ReadonlyArray<ThermalData>,
-    showThermals: boolean
+    showThermals: boolean,
+    cloudDensity = 1.0
   ) {
+    thermalGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry) {
+        obj.geometry.dispose();
+      }
+    });
     while (thermalGroup.children.length > 0) thermalGroup.remove(thermalGroup.children[0]);
     while (hawkGroup.children.length > 0) hawkGroup.remove(hawkGroup.children[0]);
     hawks.length = 0;
 
     const preset = WEATHER_PRESETS[weatherKey];
+    const density = Math.max(0.35, Math.min(1.0, cloudDensity));
+    const scenicCount = Math.max(6, Math.round(20 * density));
+    const basePuffs = density < 0.6 ? 2 : 4;
+    const topPuffs = density < 0.6 ? 4 : density < 0.85 ? 6 : 8;
+
     // Scenic Zagros cumulus cloud deck framing the valley & ridge horizon at visible mid-sky altitudes
-    for (let sc = 0; sc < 20; sc++) {
-      const ang = (sc / 20) * Math.PI * 1.65 - 0.45;
+    for (let sc = 0; sc < scenicCount; sc++) {
+      const ang = (sc / scenicCount) * Math.PI * 1.65 - 0.45;
       const dist = 2100 + (sc % 4) * 1150;
       const cx = Math.sin(ang) * dist;
       const cz = 1400 + Math.cos(ang) * dist * 0.65;
@@ -1769,7 +2082,7 @@ void main() {
       const scaleRad = 120 + (sc % 3) * 45;
       const scenicCloud = new THREE.Group();
       scenicCloud.position.set(cx, cy, cz);
-      for (let b = 0; b < 4; b++) {
+      for (let b = 0; b < basePuffs; b++) {
         const bp = new THREE.Mesh(
           createCumulusPuffGeo(scaleRad * (0.52 + (b % 2) * 0.12), sc * 5 + b),
           cloudBaseMat
@@ -1778,7 +2091,7 @@ void main() {
         bp.scale.set(1.42, 0.42, 1.22);
         scenicCloud.add(bp);
       }
-      for (let p = 0; p < 8; p++) {
+      for (let p = 0; p < topPuffs; p++) {
         const tp = new THREE.Mesh(
           createCumulusPuffGeo(scaleRad * (0.4 + (p % 3) * 0.14), sc * 9 + p),
           cloudTopMat
@@ -1799,7 +2112,7 @@ void main() {
       const cloud = new THREE.Group();
       cloud.position.set(th.x, th.topY + 38, th.z);
       // Cool shaded cloud base puffs
-      for (let b = 0; b < 4; b++) {
+      for (let b = 0; b < basePuffs; b++) {
         const basePuff = new THREE.Mesh(
           createCumulusPuffGeo(th.radius * (0.46 + (b % 2) * 0.14), i * 3 + b),
           cloudBaseMat
@@ -1813,7 +2126,7 @@ void main() {
         cloud.add(basePuff);
       }
       // Sunlit organic cumulus towers above
-      for (let p = 0; p < 8; p++) {
+      for (let p = 0; p < topPuffs; p++) {
         const puff = new THREE.Mesh(
           createCumulusPuffGeo(th.radius * (0.38 + (p % 3) * 0.14), i * 7 + p),
           cloudTopMat
@@ -1835,7 +2148,7 @@ void main() {
       for (let h = th.groundY + 110; h < th.topY - 90; h += 210) {
         const arc = new THREE.Mesh(
           new THREE.TorusGeometry(th.radius * 0.5, 0.75, 6, 28, Math.PI * 1.35),
-          new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.1 })
+          thermalRingMat
         );
         arc.rotation.x = Math.PI / 2;
         arc.rotation.z = h * 0.03 + i;
@@ -1846,10 +2159,7 @@ void main() {
 
       if (i < 8) {
         for (let b = 0; b < 2; b++) {
-          const bird = new THREE.Mesh(
-            hawkGeo,
-            new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.8 })
-          );
+          const bird = new THREE.Mesh(hawkGeo, hawkMat);
           bird.scale.set(2.2, 1.0, 2.2);
           hawkGroup.add(bird);
           hawks.push({

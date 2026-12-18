@@ -6,9 +6,11 @@ import { SetupModal } from './components/SetupModal';
 import { ThermalGuideModal } from './components/ThermalGuideModal';
 import {
   CAMERA_MODE_NAMES,
+  FlightHudMode,
   FlightMode,
   FlightResult,
   GameScreenState,
+  GraphicsQuality,
   TelemetrySnapshot,
   WEATHER_PRESETS,
   WeatherKey,
@@ -45,6 +47,18 @@ const INITIAL_TELEMETRY: TelemetrySnapshot = {
   activeRadio: null,
 };
 
+function loadSavedQuality(): GraphicsQuality {
+  try {
+    const val = localStorage.getItem('veys_graphics_quality');
+    if (val === 'auto' || val === 'low' || val === 'medium' || val === 'high' || val === 'ultra') {
+      return val;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'auto';
+}
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
@@ -56,6 +70,8 @@ export default function App() {
   const [weather, setWeather] = useState<WeatherKey>('spring_morning');
   const [mode, setMode] = useState<FlightMode>('free');
   const [wing, setWing] = useState<WingPaletteKey>('sunset');
+  const [quality, setQuality] = useState<GraphicsQuality>(() => loadSavedQuality());
+  const [hudMode, setHudMode] = useState<FlightHudMode>('full');
 
   const [cameraLabel, setCameraLabel] = useState<string>(CAMERA_MODE_NAMES[0]);
   const [showThermals, setShowThermals] = useState(true);
@@ -76,6 +92,20 @@ export default function App() {
   useEffect(() => {
     document.body.dataset.state = screenState;
   }, [screenState]);
+
+  const handleSelectQuality = useCallback((nextQuality: GraphicsQuality) => {
+    setQuality(nextQuality);
+    try {
+      localStorage.setItem('veys_graphics_quality', nextQuality);
+    } catch {
+      // ignore storage errors
+    }
+    engineRef.current?.setGraphicsQuality(nextQuality);
+  }, []);
+
+  const handleCycleHudMode = useCallback(() => {
+    setHudMode((prev) => (prev === 'full' ? 'minimal' : prev === 'minimal' ? 'hidden' : 'full'));
+  }, []);
 
   const handleStartFlight = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {
@@ -205,6 +235,7 @@ export default function App() {
       onTogglePause: () => callbacksRef.current.onTogglePause(),
       onContextLost: (lost) => callbacksRef.current.onContextLost(lost),
     });
+    engine.setGraphicsQuality(loadSavedQuality());
     engineRef.current = engine;
 
     const params = new URLSearchParams(window.location.search);
@@ -223,8 +254,10 @@ export default function App() {
   useEffect(() => {
     if (ready && (screenState === 'playing' || screenState === 'paused') && minimapRef.current) {
       engineRef.current?.setMinimapCanvas(minimapRef.current);
+    } else {
+      engineRef.current?.setMinimapCanvas(null);
     }
-  }, [ready, screenState]);
+  }, [ready, screenState, hudMode]);
 
   useEffect(() => {
     const onGlobalKey = (e: KeyboardEvent) => {
@@ -235,6 +268,11 @@ export default function App() {
         } else {
           handleOpenThermalGuide();
         }
+        return;
+      }
+      if (e.code === 'KeyH' && !showGuideRef.current && screenStateRef.current === 'playing') {
+        e.preventDefault();
+        handleCycleHudMode();
         return;
       }
       if (showGuideRef.current && e.code === 'Escape') {
@@ -255,10 +293,10 @@ export default function App() {
     };
     window.addEventListener('keydown', onGlobalKey, { capture: true });
     return () => window.removeEventListener('keydown', onGlobalKey, { capture: true });
-  }, [handleCloseThermalGuide, handleOpenThermalGuide, handleStartFlight]);
+  }, [handleCloseThermalGuide, handleCycleHudMode, handleOpenThermalGuide, handleStartFlight]);
 
   return (
-    <main className="relative w-full h-full overflow-hidden bg-[#070d16]">
+    <main className="relative w-full h-full overflow-hidden bg-[#081525]">
       <div
         ref={canvasMountRef}
         data-testid="sim-canvas-container"
@@ -266,8 +304,8 @@ export default function App() {
       />
 
       {!ready && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-[#060b13] p-6 text-center">
-          <div className="w-12 h-12 rounded-full border-4 border-sky-400/20 border-t-sky-400 animate-spin" />
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-[#081525] p-6 text-center">
+          <div className="w-12 h-12 rounded-full border-4 border-[#ff9100]/25 border-t-[#ff9100] animate-spin" />
           <h2 className="m-0 text-lg font-extrabold text-white">
             در حال رندر کوهستان بیشه‌کوه، بافت صخره‌ها و پاراگلایدر سه‌بعدی...
           </h2>
@@ -278,10 +316,10 @@ export default function App() {
       )}
 
       {contextLost && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#060b13]/95 p-6 text-center">
-          <div className="max-w-md rounded-2xl border border-white/15 bg-[#0b1322] p-6">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-[#081525]/95 p-6 text-center">
+          <div className="max-w-md rounded-2xl border border-white/15 bg-[#10263d] p-6">
             <h2 className="text-lg font-bold text-white mb-2">وقفه موقت در رندر سه‌بعدی</h2>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-300">
               دسترسی WebGL به صورت موقت متوقف شد. در حال بازیابی تصویر کوهستان ویس...
             </p>
           </div>
@@ -293,6 +331,7 @@ export default function App() {
           weather={weather}
           mode={mode}
           wing={wing}
+          quality={quality}
           geminiGraphicsLoading={geminiGraphicsLoading}
           geminiGraphicsNote={geminiGraphicsNote}
           geminiGraphicsError={geminiGraphicsError}
@@ -310,6 +349,7 @@ export default function App() {
             setWing(w);
             engineRef.current?.setWingPalette(w);
           }}
+          onSelectQuality={handleSelectQuality}
           onApplyGeminiGraphics={handleApplyGeminiGraphics}
           onStartFlight={handleStartFlight}
           onOpenThermalGuide={handleOpenThermalGuide}
@@ -320,11 +360,13 @@ export default function App() {
         <FlightHud
           telemetry={telemetry}
           cameraLabel={cameraLabel}
+          hudMode={hudMode}
           showThermals={showThermals}
           audioEnabled={audioEnabled}
           radioEnabled={radioEnabled}
           minimapRef={minimapRef}
           onCycleCamera={() => engineRef.current?.cycleCamera()}
+          onCycleHudMode={handleCycleHudMode}
           onToggleThermals={() => engineRef.current?.toggleThermals()}
           onToggleAudio={() => engineRef.current?.toggleAudio()}
           onToggleRadio={() => engineRef.current?.toggleRadio()}
@@ -339,6 +381,8 @@ export default function App() {
 
       {ready && screenState === 'paused' && (
         <PauseModal
+          quality={quality}
+          onSelectQuality={handleSelectQuality}
           onResume={handleTogglePause}
           onRestart={handleFlyAgain}
           onOpenMenu={handleOpenMenu}

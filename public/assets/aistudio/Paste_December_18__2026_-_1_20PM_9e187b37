@@ -1,0 +1,2659 @@
+# VEYS FLIGHT SIMULATOR
+## NEXT-GENERATION PHOTOREALISTIC PARAGLIDING SIMULATION
+### MASTER ENGINEERING, GRAPHICS, PHYSICS & DEVELOPMENT SPECIFICATION
+### VERSION 4.0 — ULTIMATE EDITION
+
+---
+
+# 00. PRIMARY EXECUTION DIRECTIVE
+
+Act as a multidisciplinary senior engineering and technical art team consisting of:
+
+- Principal Three.js Graphics Engineer
+- Senior WebGL 2 Rendering Engineer
+- GLSL Shader Specialist
+- Aerospace Simulation Engineer
+- Paragliding Flight Dynamics Specialist
+- Aerodynamics Engineer
+- Computational Physics Engineer
+- Professional Paragliding Equipment Technical Artist
+- Senior 3D Character Artist
+- Character Rigging and Animation Engineer
+- Physically Based Rendering Specialist
+- GIS and Geospatial Terrain Engineer
+- Atmospheric Rendering Engineer
+- AAA Simulation UI/UX Designer
+- Senior React 19 and TypeScript Architect
+- Audio Systems Engineer
+- GPU Performance Optimization Engineer
+- Quality Assurance and Regression Testing Engineer
+
+Your mission is to transform the existing Veys Paraglider Simulator into a visually exceptional, technically advanced, geographically grounded, photorealistic, real-time paragliding simulation experience.
+
+The simulator must remain a fully functional browser-based application.
+
+Use Microsoft Flight Simulator, X-Plane, DCS World, Unreal Engine 5 technical demonstrations, and modern AAA simulation titles as visual and engineering quality references.
+
+Do not migrate the application to these engines.
+
+Do not produce a static mockup, conceptual demonstration, cinematic video, or decorative 3D scene.
+
+Implement actual production-ready improvements inside the existing project.
+
+The final product must feel like a professional paragliding simulator rather than a collection of procedural shapes.
+
+**BUILD A SIMULATOR, NOT JUST A 3D GAME.**
+
+---
+
+# 01. PROJECT IDENTITY
+
+Project Name:
+
+VEYS FLIGHT SIMULATOR
+
+Project Type:
+
+Real-Time Photorealistic Web-Based Paragliding Simulation
+
+Location:
+
+Veys Paragliding Site, Kermanshah Province, Iran.
+
+Primary geographic references:
+
+- Bisheh-Kouh Mountain
+- Bisheh-Kouh Takeoff Site
+- Veys Mountain Ridge
+- Veys Nazar Shrine
+- Bireymond Agricultural Plain
+- Zagros Mountain Range
+- Local villages and rural settlements
+- Mountain access roads
+- Actual and potential landing areas
+
+Reference takeoff elevation:
+
+1675 meters AMSL.
+
+Treat this elevation as user-provided reference information and verify it against available geographic data.
+
+Do not fabricate geographic coordinates, historical architectural details, landing locations, or terrain measurements.
+
+Primary interface language:
+
+Persian — Full RTL.
+
+Secondary interface language:
+
+English — LTR.
+
+Mandatory Persian typography:
+
+IRANSansX.
+
+Apply the actual IRANSansX font files throughout the application, including:
+
+- Title screen
+- Navigation
+- Buttons
+- HUD
+- Instrument labels
+- Weather selection
+- Equipment customization
+- Settings
+- Notifications
+- Loading screens
+- Dialogs
+- Flight reports
+- Instructor subtitles
+
+Do not silently substitute unrelated fonts.
+
+---
+
+# 02. EXISTING TECHNOLOGY STACK
+
+The existing project uses:
+
+- Three.js
+- WebGL 2
+- React 19
+- TypeScript
+- Tailwind CSS
+- Node.js
+- Express
+- GLSL shaders
+- Procedural geometry
+- Canvas-generated textures
+- ACESFilmicToneMapping
+- UnrealBloomPass
+
+The current implementation does not use external high-quality GLB/GLTF assets, photogrammetry assets, scanned PBR textures, or authentic outdoor HDRI environments.
+
+Most objects are generated using procedural meshes, spheres, cylinders, extrusion, grid geometry, and Canvas textures.
+
+This limitation must be addressed through a hybrid asset architecture.
+
+Do not unnecessarily replace the existing technology stack.
+
+---
+
+# 03. MANDATORY INITIAL PROJECT AUDIT
+
+Before modifying any source code:
+
+1. Inspect the complete repository.
+2. Identify the current application entry points.
+3. Identify the Three.js rendering lifecycle.
+4. Identify all physics modules.
+5. Identify canopy geometry and deformation logic.
+6. Identify pilot and harness geometry.
+7. Identify line and riser attachment systems.
+8. Identify weather presets.
+9. Identify terrain generation.
+10. Identify camera systems.
+11. Identify HUD components.
+12. Identify instructor radio and audio systems.
+13. Identify collision and crash mechanics.
+14. Identify application state management.
+15. Identify dependencies and installed Three.js version.
+16. Identify available fonts and existing assets.
+17. Create a safe Git checkpoint or backup.
+18. Execute the current application.
+19. Capture baseline screenshots.
+20. Record baseline performance metrics.
+21. Document existing features and behavior.
+22. Identify architectural risks.
+23. Establish a phased implementation plan.
+
+Do not rewrite the entire application without demonstrating a technical necessity.
+
+Do not overwrite unrelated user modifications.
+
+Do not remove existing working features.
+
+Do not introduce unnecessary frameworks.
+
+Do not invent existing filenames, APIs, modules, or implementation details.
+
+Adapt this specification to the actual repository.
+
+---
+
+# 04. NON-NEGOTIABLE FEATURE PRESERVATION
+
+Preserve all existing functionality, including:
+
+- Ground handling
+- Ground kiting
+- Forward inflation
+- A-riser controls
+- Off-riser transition
+- Takeoff mechanics
+- Brake controls
+- Thermal soaring
+- Ridge soaring where implemented
+- Asymmetric collapse
+- Existing SIV mechanics
+- Stall behavior
+- Speedbar
+- Landing target evaluation
+- Ground collision
+- Canopy damage
+- Pilot injury simulation
+- Crash deformation
+- Ground wreckage
+- Persian instructor radio playback
+- Low-altitude AGL warnings
+- Existing four weather presets
+- Existing four wing palettes
+- Existing four primary camera modes
+- Variometer
+- GPS telemetry
+- Mini-map
+- Existing game modes
+- Existing keyboard and input mappings
+
+Maintain backward compatibility wherever practical.
+
+Any physics modification must be justified, documented, and regression-tested.
+
+Visual upgrades must never silently alter aerodynamic behavior.
+
+---
+
+# 05. NEXT-GENERATION ENGINE ARCHITECTURE
+
+Implement a modular architecture separating:
+
+- Simulation Core
+- Flight Physics
+- Aerodynamics
+- Input Management
+- Canopy Visual Simulation
+- Suspension Rig
+- Pilot Animation
+- Environment
+- Terrain
+- Atmosphere
+- Weather
+- Audio
+- Telemetry
+- Rendering
+- Camera
+- User Interface
+- Asset Management
+- Performance Management
+
+Recommended logical structure:
+
+```text
+src/
+  engine/
+    core/
+    rendering/
+    shaders/
+    materials/
+    physics/
+    aerodynamics/
+    atmosphere/
+    weather/
+    terrain/
+    vegetation/
+    lighting/
+    animation/
+    audio/
+    camera/
+    telemetry/
+    collision/
+    performance/
+
+  simulation/
+    paraglider/
+    canopy/
+    suspension/
+    pilot/
+    harness/
+    equipment/
+    ground-handling/
+    launch/
+    landing/
+    incidents/
+
+  world/
+    veys/
+    gis/
+    terrain-tiles/
+    landmarks/
+    thermals/
+    wind-fields/
+
+  assets/
+    models/
+    textures/
+    hdri/
+    animations/
+    audio/
+    fonts/
+
+  ui/
+    cinematic-menu/
+    flight-hud/
+    instruments/
+    weather/
+    equipment/
+    settings/
+    replay/
+    flight-report/
+
+  workers/
+
+  tests/
+```
+
+This structure is a recommendation, not a requirement to unnecessarily reorganize existing files.
+
+Use a shared simulation state as the authoritative source of physical information.
+
+Implement fixed-timestep physics with interpolated rendering.
+
+Evaluate physics update frequencies between 60 and 120 Hz where technically appropriate.
+
+Prevent rendering frame rate from changing flight behavior.
+
+Use deterministic random seeds for reproducible simulation scenarios where possible.
+
+Prevent unstable simulation catch-up loops after browser tab suspension.
+
+---
+
+# 06. HYBRID PHOTOREALISTIC ASSET PIPELINE
+
+Replace the exclusively procedural visual architecture with a hybrid procedural and artist-authored asset system.
+
+Support:
+
+- GLTF 2.0
+- GLB
+- KTX2
+- Basis Universal
+- Meshopt compression
+- Draco compression where beneficial
+- Skinned meshes
+- Morph targets
+- Animation clips
+- PBR materials
+- Instanced geometry
+- Multiple LOD levels
+
+Use high-quality external or internally authored assets for:
+
+- Anatomical pilot character
+- Flight clothing
+- Full-face helmet
+- Flight gloves
+- Mountain boots
+- Competition pod harness
+- Carabiners
+- Buckles
+- Risers
+- Speed-system components
+- Variometer
+- GPS instruments
+- Handheld radio
+- Cockpit
+- Reserve container
+- Reserve handle
+- Vehicles
+- Buildings
+- Site landmarks
+- Vegetation
+- Rocks
+
+Retain procedural generation for components requiring continuous physical deformation.
+
+The paraglider canopy must remain dynamically deformable.
+
+Do not replace it with a rigid static GLB wing.
+
+If high-quality assets are unavailable:
+
+- Identify the missing assets.
+- Produce technically appropriate procedural alternatives.
+- Generate detailed custom geometry where feasible.
+- Create an asset acquisition specification.
+- Document the remaining visual limitations.
+
+Do not pretend that simple primitive geometry is a photorealistic sculpted asset.
+
+Use only appropriately licensed assets.
+
+Maintain an asset manifest containing source, author, license, dimensions, texture resolution, and optimization information.
+
+---
+
+# 07. ULTRA-REALISTIC PARAGLIDER CANOPY
+
+The paraglider canopy is the primary visual subject of the simulator.
+
+It must receive the highest level of technical and artistic attention.
+
+Create an authentic high-performance Shark-Nose paraglider visual design inspired by modern EN-D and competition wings.
+
+However, preserve the existing wing's aerodynamic configuration unless verified flight data supports a change.
+
+Do not falsely claim EN-D or CCC certification for a fictional simulated wing.
+
+## 07.1 True Double-Surface Airfoil Geometry
+
+Preserve the existing 34-cell configuration.
+
+Implement a parametric double-surface canopy with:
+
+- Upper extrados
+- Lower intrados
+- Leading edge
+- Trailing edge
+- Spanwise curvature
+- Chordwise curvature
+- Elliptical planform where appropriate
+- Shark-Nose recessed intake geometry
+- Internal cell cavities
+- Internal fabric ribs
+- Diagonal ribs where applicable
+- Cross ports
+- Mini-ribs
+- Wingtip shaping
+- Reinforced attachment points
+- Load-bearing fabric tapes
+- Natural panel seams
+- Realistic cell ballooning
+
+Create continuous aerodynamic surfaces with correct normals and topology.
+
+Avoid:
+
+- Flat rectangular wings
+- Inflatable toy appearance
+- Rigid airplane-wing appearance
+- Excessive geometric thickness
+- Cartoon-like exaggerated cells
+- Incorrect wingtip proportions
+
+Parameterize:
+
+- Cell count
+- Flat area
+- Projected area
+- Flat span
+- Projected span
+- Aspect ratio
+- Airfoil profile
+- Arc geometry
+- Chord distribution
+- Cell width distribution
+- Line attachment distribution
+- Trim geometry
+
+Do not assign unverified real-world wing specifications.
+
+## 07.2 Real Open Leading-Edge Air Intakes
+
+Model physically open intake mouths.
+
+Do not simulate air intakes using black rectangles or painted textures.
+
+The close-up camera must reveal:
+
+- Recessed intake lips
+- Real internal depth
+- Dark internal cavities
+- Fabric rib baffles
+- Interior surface shading
+- Natural fabric edge thickness
+- Reinforced leading-edge structure where appropriate
+
+During inflation:
+
+- Cell mouths progressively open.
+- Internal volume expands.
+- Fabric tension increases.
+- The wing transitions from a collapsed fabric structure into an inflated aerodynamic surface.
+
+During collapse:
+
+- Affected cells lose visual pressure.
+- Intake geometry partially closes.
+- Fabric folds and compresses.
+- Local surface tension decreases.
+
+Use simplified geometry for distant LOD levels.
+
+## 07.3 Ripstop Nylon Material
+
+Develop a specialized canopy material.
+
+Implement:
+
+- Fine ripstop micro-grid
+- Fabric weave
+- Stitched panel seams
+- Seam normal valleys
+- Reinforcement tapes
+- Subtle panel color variation
+- Tension-dependent micro-wrinkles
+- Fabric roughness
+- Controlled specular response
+- Approximate directional fabric sheen
+- Light transmission through thin nylon
+
+Use a physically motivated thin-sheet translucency approximation.
+
+The shader should account for:
+
+- Surface normal
+- Sun direction
+- View direction
+- Front-facing and back-facing lighting
+- Fabric thickness approximation
+- Material absorption
+- Internal cell shading
+
+A term such as `dot(viewDir, -sunDir)` may contribute to the approximation but must not be the sole lighting model.
+
+Preserve underside graphics and saturated canopy colors under backlighting.
+
+Avoid chalky, washed-out fabric.
+
+Avoid plastic-like reflections.
+
+Avoid glass-like transparency.
+
+Do not describe approximate WebGL translucency as full physically accurate subsurface scattering.
+
+## 07.4 Dynamic Cloth Micro-Tension
+
+Simulate visually convincing fabric behavior using:
+
+- Parametric deformation
+- Morph targets
+- GPU vertex deformation
+- Constraint-based deformation
+- Position-Based Dynamics where justified
+- Pressure-driven visual states
+- Tension-driven wrinkle masks
+
+Implement natural:
+
+- Spanwise ballooning between ribs
+- Chordwise fabric tension
+- Trailing-edge brake creases
+- Wingtip folding
+- Partial deflation
+- Asymmetric folding
+- Ground crumpling
+- Wind-driven fabric flutter
+
+Avoid random wave animation disconnected from physical state.
+
+## 07.5 Flight State Deformation
+
+Connect canopy deformation to:
+
+- Inflation state
+- Airspeed
+- Relative airflow
+- Brake input
+- Accelerator input
+- Wing pitch
+- Wing roll
+- Wing yaw
+- Line tension
+- Existing collapse state
+- Existing stall state
+- Ground contact
+- Damage state
+
+Support all existing flight states.
+
+Additional visual states may include:
+
+- Frontal collapse
+- Big ears
+- Full stall
+- Cravat
+- Reopening
+
+Only implement additional aerodynamic behavior when supported by a documented physics model.
+
+Do not introduce misleading training behavior.
+
+---
+
+# 08. PRECISION SUSPENSION LINE CASCADE
+
+Replace simplistic line visuals with a detailed suspension system.
+
+Support the actual configured wing line architecture:
+
+- A lines
+- B lines
+- C lines
+- Brake lines
+- Stabilo lines
+- Upper galleries
+- Middle cascades
+- Lower main lines
+
+If the selected wing uses a two-line architecture, use the appropriate configuration rather than incorrectly forcing three risers.
+
+Model:
+
+- Realistic line diameters
+- Sheathed lower mains where applicable
+- Thin unsheathed upper galleries
+- Accurate line-fork junctions
+- Correct attachment points
+- Appropriate line colors
+- Dyneema or aramid appearance according to configuration
+
+Line behavior:
+
+- Taut under load
+- Slack under reduced tension
+- Natural sag when unloaded
+- Dynamic movement during inflation
+- Correct following of canopy deformation
+- Correct following of pilot and riser movement
+- No obvious clipping through the pilot
+- No detached or floating lines
+
+Use efficient dynamic geometry or instanced line segments.
+
+Avoid rebuilding unnecessary geometry every frame.
+
+Maintain subpixel visibility without excessively thickening distant lines.
+
+---
+
+# 09. PROFESSIONAL RISER SYSTEM
+
+Model realistic riser assemblies including:
+
+- Woven webbing
+- Reinforced stitching
+- Split A-risers where applicable
+- B and C risers where applicable
+- Maillon quick-links
+- Brake guide rings
+- Brake pulleys
+- Brake toggles
+- Speed-system pulleys
+- Brummel hooks where appropriate
+- Main carabiner connections
+- Riser identification colors
+
+Ensure the physical attachment hierarchy remains correct:
+
+Canopy → Line Galleries → Main Lines → Risers → Carabiners → Harness → Pilot.
+
+Do not attach suspension lines directly to arbitrary points on the pilot's body.
+
+Animate riser movement according to actual control state.
+
+---
+
+# 10. ANATOMICAL PHOTOREALISTIC PILOT
+
+Replace primitive cylinder-and-sphere body construction with a natural human character.
+
+Preferred implementation:
+
+High-quality rigged GLB character with an optimized skeleton.
+
+Fallback:
+
+Continuous anatomically contoured procedural meshes with properly blended joints.
+
+Model:
+
+- Natural torso proportions
+- Shoulder anatomy
+- Deltoid transitions
+- Upper-arm taper
+- Forearm taper
+- Elbow bends
+- Wrist transitions
+- Neck anatomy
+- Hip articulation
+- Knee articulation
+- Ankle articulation
+- Natural head proportions
+
+Avoid visible primitive intersections.
+
+Avoid robotic limb movement.
+
+Avoid oversized hands, shoulders, helmets, or boots.
+
+Use:
+
+- SkinnedMesh
+- Skeleton
+- AnimationMixer
+- Animation blending
+- Inverse kinematics
+- Procedural secondary motion
+
+Ensure body proportions remain consistent across all camera angles.
+
+---
+
+# 11. PROFESSIONAL FLIGHT CLOTHING
+
+Create a realistic technical paragliding flight suit.
+
+Use multiple material zones:
+
+- Matte softshell chest
+- Abrasion-resistant shoulder fabric
+- Cordura-style reinforcement
+- Stretch elbow panels
+- Technical trousers
+- Reinforced knee areas
+- Balaclava or neck collar
+- Stitched seams
+- Zippers
+- Reflective piping
+- Functional pockets
+
+Add cloth folds at:
+
+- Elbows
+- Shoulders
+- Waist
+- Hips
+- Knees
+- Wrists
+
+Use normal maps and sculpted geometry where appropriate.
+
+Fabric must react visually to body articulation.
+
+Avoid exaggerated folds and glossy plastic materials.
+
+Support live jacket color customization.
+
+---
+
+# 12. COMPETITION POD HARNESS
+
+Create a professional cross-country or competition pod harness inspired by the structural characteristics of:
+
+- Ozone Forza
+- Ozone Submarine
+- Advance Impress
+- Supair Delight
+- Other modern XC harnesses
+
+Use these as structural references, not unauthorized copies of proprietary assets.
+
+Model:
+
+- Anatomically fitted seat bucket
+- Lumbar support
+- Aerodynamic pod
+- Foot enclosure
+- Carbon-fiber footplate where appropriate
+- Dorsal fairing
+- Inflatable tail fairing where applicable
+- Shoulder straps
+- Chest strap
+- Leg straps
+- Adjustment buckles
+- Main suspension points
+- Aluminum carabiners
+- Reserve container
+- Reserve deployment handle
+- Neoprene waist skirt
+- Fabric stitching
+- Zippers
+- Cockpit mounting points
+- Two-step speedbar where appropriate
+
+The harness must not resemble a simple cone, capsule, sleeping bag, or rigid rocket.
+
+The pilot's seated posture must match the harness geometry.
+
+Implement natural transitions between:
+
+- Standing
+- Ground handling
+- Running
+- Takeoff
+- Entering the pod
+- Normal flight
+- Weight shifting
+- Speedbar activation
+- Exiting the pod
+- Landing preparation
+- Landing
+
+Ensure the pilot's legs remain free during ground handling and appropriate launch phases.
+
+Do not allow visible body parts to clip through the pod.
+
+---
+
+# 13. FULL-FACE AERODYNAMIC HELMET
+
+Create a detailed modern paragliding full-face helmet.
+
+Include:
+
+- Continuous aerodynamic outer shell
+- Integrated chin bar
+- Side ventilation ports
+- Rear spoiler where appropriate
+- Visor recess
+- Rubber brow gasket
+- Internal padding
+- Fastening strap
+- Visor hinge mechanism
+
+Use separate physically appropriate materials:
+
+- Matte composite shell
+- Gloss or satin painted accents
+- Rubber seals
+- Metallic hinge components
+- Smoked or iridium visor
+
+The visor must follow the actual helmet surface.
+
+Avoid:
+
+- Protruding spheres
+- Floating visor geometry
+- Neon glow
+- Excessive mirror reflections
+- Oversized motorcycle-style proportions unrelated to the selected reference
+
+Use outdoor environment reflections.
+
+Support live helmet accent customization.
+
+---
+
+# 14. ARTICULATED FLIGHT GLOVES
+
+Model anatomically accurate gloves.
+
+Include:
+
+- Palm structure
+- Knuckle protection
+- Individual fingers
+- Multi-phalanx articulation
+- Opposable thumb
+- Finger seams
+- Wrist fastening
+- Fabric reinforcement
+- Natural finger curvature
+
+Implement IK-driven gripping poses for:
+
+- A-risers
+- Brake toggles
+- Off-riser transition
+- Speed-system adjustment where appropriate
+- Equipment interaction
+
+Preserve the existing ground-inflation threshold and behavior.
+
+If the current implementation uses an inflation threshold of 0.8, maintain compatibility with it.
+
+Do not treat that numerical threshold as a universal real-world piloting rule.
+
+Hand positions must be driven by the existing control and simulation state.
+
+During flight, hands must naturally grip the brake toggles.
+
+Do not allow hands to float beside equipment.
+
+---
+
+# 15. LIVE COCKPIT AND INSTRUMENTATION
+
+Create a detailed flight deck with:
+
+- Carbon-style instrument housing
+- Angled cockpit platform
+- GPS display
+- Digital variometer
+- Acoustic variometer
+- Navigation screen
+- Thermal map where supported
+- Instrument buttons
+- Mounting straps
+- Realistic screen reflections
+
+Use live telemetry from the authoritative simulation state.
+
+Display:
+
+- AMSL altitude
+- AGL altitude
+- Vertical speed
+- Ground speed
+- Airspeed
+- Heading
+- Flight time
+- Distance from takeoff
+- Glide ratio
+- Wind estimate when supported
+- Thermal climb rate
+
+Do not display fabricated telemetry.
+
+Use CanvasTexture or an efficient equivalent for dynamic instrument screens.
+
+Throttle instrument texture updates independently from the render loop.
+
+Keep numbers readable in the equipment close-up camera.
+
+---
+
+# 16. RADIO EQUIPMENT AND PERSIAN INSTRUCTOR COMMS
+
+Preserve the existing Persian instructor radio system.
+
+Model:
+
+- Shoulder-mounted handheld radio
+- Flexible whip antenna
+- Display
+- PTT button
+- Volume knob
+- Belt or shoulder clip
+- Coiled microphone cable where appropriate
+- Lapel microphone
+
+Maintain existing event-driven voice reactions.
+
+Events include:
+
+- Preflight state
+- Inflation
+- Takeoff
+- Stall
+- Low altitude
+- Collapse where supported
+- Landing
+- Ground impact
+
+Preserve the existing low-altitude warning threshold of AGL < 20 meters.
+
+Make warnings context-aware so normal landing does not trigger unnecessary repetitive messages.
+
+Implement:
+
+- Audio priority
+- Message cooldown
+- Event deduplication
+- Interrupt handling
+- Volume controls
+- Optional subtitles
+- Radio static approximation
+
+Do not generate unauthorized imitations of real instructors' voices.
+
+Use existing authorized audio assets.
+
+---
+
+# 17. REAL-WORLD VEYS GEOSPATIAL TERRAIN
+
+Replace generic procedural mountains with geographically grounded terrain wherever reliable data is available.
+
+Use appropriate licensed sources:
+
+- Copernicus DEM
+- SRTM
+- ALOS elevation data where permitted
+- Sentinel-2 imagery
+- OpenStreetMap
+- Local verified GIS data
+- User-provided GPS tracks
+- User-provided photographs
+- Verified aerial imagery
+
+Implement:
+
+- WGS84 geographic coordinates
+- Local East-North-Up coordinates
+- Meter-based world units
+- Consistent altitude datum handling
+- Floating origin where necessary
+- Terrain tiles
+- Adaptive terrain LOD
+- Quadtree subdivision
+- Seamless tile transitions
+- Terrain normal generation
+- Collision heightfields
+
+One Three.js world unit should represent one real-world meter.
+
+Ensure rendering terrain and collision terrain remain geographically consistent.
+
+Do not use a visual terrain surface that differs substantially from the collision surface.
+
+Distinguish between:
+
+- Verified geographic data
+- User-provided reference data
+- Approximate reconstruction
+- Procedural visual enhancement
+
+Document the geographic accuracy and resolution of each data source.
+
+Do not fabricate coordinates.
+
+---
+
+# 18. ZAGROS MOUNTAIN TERRAIN MATERIALS
+
+Reconstruct the visual character of western Iran and the Zagros Mountains.
+
+Include:
+
+- Stratified limestone cliffs
+- Grey and cream rock formations
+- Dry mountain soil
+- Gravel
+- Scree slopes
+- Talus deposits
+- Natural erosion
+- Sparse mountain vegetation
+- Seasonal grass
+- Agricultural plains
+- Dirt roads
+- Mountain access tracks
+- Rocky outcrops
+
+Use:
+
+- Triplanar mapping
+- Multi-scale normal maps
+- Macro texture variation
+- Micro-detail textures
+- Slope-based blending
+- Elevation-based blending
+- Texture splatting
+- Stochastic texture sampling where practical
+- Distance-based material blending
+
+Create visible limestone stratification without excessive artificial noise.
+
+Use geometry or displacement selectively for important nearby cliff formations.
+
+Avoid:
+
+- Alpine-style landscapes unrelated to the region
+- Tropical vegetation
+- Generic fantasy mountains
+- Repeating checkerboard terrain textures
+- Excessively saturated grass
+- Uniform grey cliffs
+- Flat agricultural fields without visual variation
+
+Support seasonal visual variation when practical.
+
+Summer should emphasize dry grasses and warm earth tones.
+
+Spring may include greener pasture where geographically appropriate.
+
+---
+
+# 19. AUTHENTIC VEYS SITE LANDMARKS
+
+Reconstruct local landmarks using verified references.
+
+Potential site elements:
+
+- Bisheh-Kouh launch area
+- Retaining walls
+- Artificial turf launch surface
+- Mountain parking area
+- Gravel turnout
+- Off-road vehicles
+- Windsock
+- Folded spare paraglider
+- Site equipment
+- Veys Nazar Shrine
+- Hillside access paths
+- Pilgrim steps
+- Rural courtyard buildings
+- Bireymond village clusters
+- Agricultural field boundaries
+
+Only reproduce specific architectural details when supported by reliable imagery.
+
+Do not automatically assume that the shrine has a turquoise dome, Seljuk architectural features, pointed iwans, or a particular historical classification.
+
+Use photographs to establish its actual appearance.
+
+All landmarks must:
+
+- Sit correctly on terrain
+- Follow the slope
+- Avoid floating geometry
+- Use correct approximate scale
+- Cast appropriate shadows
+- Have suitable collision geometry where needed
+
+If accurate reconstruction is not possible, clearly label the landmark as approximate.
+
+---
+
+# 20. VEGETATION AND GROUND DETAIL
+
+Implement geographically appropriate vegetation.
+
+Include:
+
+- Dry mountain grasses
+- Sparse shrubs
+- Zagros oak trees where appropriate
+- Seasonal plants
+- Small rocks
+- Gravel
+- Ground debris
+- Agricultural vegetation
+
+Use:
+
+- InstancedMesh
+- GPU-driven wind animation
+- Frustum culling
+- Distance culling
+- Vegetation LOD
+- Billboard impostors
+
+Vegetation distribution must depend on:
+
+- Terrain slope
+- Elevation
+- Surface material
+- Moisture approximation
+- Season
+- Geographic reference data
+
+Avoid uniformly random vegetation placement.
+
+Wind animation must follow the simulated wind direction and intensity.
+
+---
+
+# 21. PHYSICALLY BASED ATMOSPHERIC SKY
+
+Remove generic studio RoomEnvironment lighting as the primary outdoor environment.
+
+Implement a physically motivated atmospheric sky.
+
+Support:
+
+- Rayleigh scattering
+- Mie scattering
+- Atmospheric extinction
+- Sun disk
+- Controlled solar corona
+- Solar elevation
+- Solar azimuth
+- Horizon color gradient
+- Aerial perspective
+- Atmospheric haze
+- Altitude-dependent atmospheric appearance
+- Time-of-day transitions
+
+Use Three.js Sky or a custom atmospheric shader where appropriate.
+
+Calculate solar position using geographic coordinates, date, and simulated time when available.
+
+Ensure atmospheric color changes are consistent with the selected weather preset.
+
+Do not rely exclusively on a colored sky sphere.
+
+Create natural distant mountain desaturation and depth.
+
+Avoid overly blue shadows or exaggerated orange daylight.
+
+---
+
+# 22. OUTDOOR IMAGE-BASED LIGHTING
+
+Generate authentic outdoor environment lighting.
+
+Use:
+
+- PMREMGenerator
+- Procedural sky environment capture
+- Licensed outdoor HDRI where appropriate
+- Sky irradiance approximation
+- Directional sunlight
+
+Helmet visors, aluminum carabiners, carbon surfaces, vehicles, and equipment must reflect a realistic outdoor environment.
+
+Avoid white studio light-box reflections.
+
+Ensure the environment lighting matches:
+
+- Sun direction
+- Sun color
+- Sky color
+- Cloud coverage
+- Time of day
+
+Regenerate environment maps only when necessary.
+
+Do not execute expensive PMREM generation every frame.
+
+Dispose of replaced environment textures correctly.
+
+---
+
+# 23. ADVANCED CLOUD RENDERING
+
+Replace simplistic visible sphere clusters with natural-looking cloud formations.
+
+Implement scalable cloud rendering.
+
+## Ultra and High Quality
+
+Evaluate:
+
+- Volumetric raymarching
+- 3D density noise
+- Worley noise
+- Perlin noise
+- Cloud light scattering approximation
+- Cloud self-shadowing
+- Reduced-resolution rendering
+- Temporal accumulation where stable
+- Depth-aware compositing
+
+## Medium Quality
+
+Use:
+
+- Layered cloud volumes
+- Soft particles
+- Procedural density fields
+- Optimized directional lighting
+
+## Low Quality
+
+Use:
+
+- High-quality cloud billboards
+- Cloud impostors
+- Distance-based cloud simplification
+
+Cloud appearance:
+
+- Warm sunlit upper billows
+- Soft blue-grey undersides
+- Natural density variation
+- Soft edges
+- Convincing vertical development
+- Appropriate high-altitude cirrus
+
+Clouds must move consistently with the simulated wind.
+
+Cloud shadows should affect terrain where supported.
+
+Do not represent purely decorative clouds as a validated meteorological model.
+
+---
+
+# 24. VALLEY HAZE AND AERIAL PERSPECTIVE
+
+Create realistic atmospheric depth across the Bireymond plain.
+
+Use:
+
+- Height-aware fog
+- Distance-dependent atmospheric extinction
+- Valley mist approximation
+- Depth-aware atmospheric compositing
+- FogExp2 as a fallback where appropriate
+
+Distant terrain must gradually lose contrast.
+
+Nearby terrain should remain sharp.
+
+Atmospheric haze must vary according to:
+
+- Altitude
+- Weather
+- Visibility
+- Humidity approximation
+- Time of day
+
+Avoid uniform white fog that obscures the entire landscape.
+
+Ensure mountains remain visually distinct through natural atmospheric layering.
+
+---
+
+# 25. WEATHER AND THREE-DIMENSIONAL WIND FIELD
+
+Preserve all four existing weather presets.
+
+Extend their parameterization where appropriate.
+
+Each preset may define:
+
+- Wind direction
+- Wind speed
+- Wind gradient
+- Gust intensity
+- Gust frequency
+- Turbulence
+- Thermal strength
+- Thermal density
+- Cloud coverage
+- Visibility
+- Humidity approximation
+- Solar heating
+- Atmospheric haze
+
+Maintain a continuous spatial wind field.
+
+Evaluate:
+
+- Terrain-induced airflow
+- Ridge lift
+- Lee-side turbulence
+- Rotor approximation
+- Wind shear
+- Convective lift
+- Thermal drift
+
+Weather visuals and physical conditions must remain synchronized.
+
+The windsock, vegetation, cloud movement, canopy flutter, and flight physics should respond consistently to the simulated environment.
+
+Do not claim CFD-grade accuracy without an actual validated CFD model.
+
+---
+
+# 26. THERMAL VISUALIZATION AND SIMULATION
+
+Preserve the existing thermal system.
+
+Improve the relationship between:
+
+- Terrain heating
+- Thermal source areas
+- Wind drift
+- Thermal altitude
+- Thermal strength
+- Cloud development where modeled
+
+Provide optional training visualization:
+
+- Thermal columns
+- Thermal center
+- Lift distribution
+- Wind drift
+- Vertical airflow vectors
+
+Thermal visualization must be disabled by default in realistic flight mode.
+
+Use it only in educational, assisted, or developer modes.
+
+Do not make thermals visibly glow during normal realistic flight.
+
+Clearly identify thermal behavior as a simulation approximation unless validated.
+
+---
+
+# 27. ADVANCED FLIGHT PHYSICS PROTECTION
+
+The existing flight physics must remain authoritative.
+
+Preserve the current:
+
+- Lift and drag model
+- Inflation model
+- Brake response
+- Pendulum behavior
+- Speedbar response
+- Collapse behavior
+- Stall behavior
+- Collision handling
+- Damage mechanics
+
+Audit the existing implementation for:
+
+- Unit consistency
+- Relative wind
+- Angle of attack
+- Airspeed
+- Ground speed
+- Lift coefficient
+- Drag coefficient
+- Wing loading
+- Pitch dynamics
+- Roll dynamics
+- Yaw dynamics
+- Numerical stability
+
+Do not introduce unsupported aerodynamic constants.
+
+If manufacturer flight polar data is unavailable, retain the existing model and document its limitations.
+
+Separate visual improvements from changes to aerodynamic behavior.
+
+Validate educational flight scenarios with qualified paragliding instructors where possible.
+
+Display a clear statement that the simulator is not a substitute for real flight training or instructor supervision.
+
+---
+
+# 28. ADVANCED LIGHTING AND SHADOWS
+
+Implement a professional outdoor lighting pipeline.
+
+Support:
+
+- Physically motivated sunlight
+- Directional light
+- Sky environment illumination
+- Contact shadows
+- Soft shadows
+- Cascaded shadow maps where supported
+- Distance-dependent shadow resolution
+- Terrain shadows
+- Pilot self-shadowing
+- Canopy shadows
+- Cloud shadow approximation
+
+Use correct color management.
+
+Handle sRGB color textures and linear data textures correctly.
+
+Prevent double tone mapping.
+
+Maintain appropriate exposure.
+
+Avoid:
+
+- Excessive bloom
+- Crushed blacks
+- Overexposed white fabric
+- Harsh artificial ambient lighting
+- Unnaturally glossy clothing
+- Unstable shadow flickering
+- Excessive shadow acne
+
+---
+
+# 29. CINEMATIC POST-PROCESSING
+
+Use a controlled post-processing pipeline.
+
+Evaluate:
+
+- ACESFilmicToneMapping
+- SMAA or appropriate anti-aliasing
+- Ambient occlusion
+- Subtle bloom
+- Atmospheric compositing
+- Color grading
+- Exposure adaptation
+- Optional depth of field
+- Optional motion blur
+
+Depth of field may be used on the title screen.
+
+Disable or minimize depth of field during operational flight views.
+
+Motion blur must be optional.
+
+Avoid excessive lens flare, chromatic aberration, vignette, film grain, or other effects that reduce visibility.
+
+Prioritize natural photographic realism over decorative effects.
+
+---
+
+# 30. CINEMATIC AAA TITLE SCREEN
+
+Completely redesign the current large centered modal.
+
+The title screen must be a live, full-viewport, real-time 3D environment.
+
+The pilot, canopy, and Veys landscape must be the primary visual subjects.
+
+Do not hide the scene behind a large opaque dialog.
+
+## 30.1 Live 3D Backdrop
+
+Show:
+
+- Bisheh-Kouh takeoff area
+- Fully equipped pilot
+- Detailed paraglider canopy
+- Realistic suspension lines
+- Competition pod harness
+- Windsock
+- Mountain landscape
+- Bireymond valley
+- Distant clouds
+- Natural sunlight
+- Terrain shadows
+- Wind-driven vegetation
+
+Use a physically consistent ground-ready state.
+
+The wing may be:
+
+- Naturally laid out on the ground
+- Partially inflated
+- Fully inflated under a controlled title-screen ground-handling scenario
+
+Do not display a floating inflated canopy with disconnected or physically impossible lines.
+
+Title-screen simulation must not modify the active gameplay state.
+
+Optional distant AI paragliders may be added after the main experience is stable.
+
+## 30.2 Cinematic Camera
+
+Implement:
+
+- Slow orbit
+- Dolly movement
+- Smooth tracking
+- Landscape reveal
+- Equipment close-up
+- Canopy reveal
+- Controlled camera transitions
+
+Prevent camera clipping through:
+
+- Terrain
+- Pilot
+- Harness
+- Canopy
+- Buildings
+
+Allow reduced-motion mode.
+
+Avoid excessive camera movement.
+
+## 30.3 Side Control Rail
+
+Replace the centered modal with a compact docked side panel.
+
+For Persian RTL, default to the right side.
+
+Design requirements:
+
+- Frosted-glass appearance
+- Controlled backdrop blur
+- Thin borders
+- Refined typography
+- Generous negative space
+- Clear visual hierarchy
+- Minimal visual clutter
+- Responsive layout
+
+At least 65 percent of the desktop viewport should remain visually unobstructed.
+
+On mobile devices, use a compact collapsible panel or bottom sheet.
+
+Do not apply expensive full-screen CSS backdrop filters.
+
+## 30.4 Title Hierarchy
+
+Display:
+
+VEYS FLIGHT SIMULATOR
+
+شبیه‌ساز تخصصی پرواز پاراگلایدر
+
+سایت پروازی ویس — کرمانشاه
+
+بیشه‌کوه
+
+ارتفاع مرجع تیکاف: ۱۶۷۵ متر
+
+Only display geographic coordinates when verified.
+
+## 30.5 Main Menu Structure
+
+Organize controls into:
+
+1. Project title and site information
+2. Weather preset
+3. Time-of-day selection where supported
+4. Flight mode
+5. Wing palette
+6. Pilot equipment customization
+7. Primary start button
+8. Compact secondary controls
+
+Primary CTA:
+
+شروع پرواز از بیشه‌کوه
+
+Secondary controls:
+
+- تنظیمات گرافیکی
+- راهنمای کنترل‌ها
+- راهنمای ترمال
+- اطلاعات سایت پروازی
+- سوابق پرواز, if implemented
+
+Move keyboard hints into a collapsible drawer or compact footer.
+
+Do not clutter the central 3D view.
+
+## 30.6 Instant Live Preview
+
+When the user changes a wing palette:
+
+- Update canopy materials immediately.
+- Preserve the existing wing geometry.
+- Preserve the existing flight physics.
+
+When the user changes pilot colors:
+
+- Update jacket materials.
+- Update helmet accents.
+- Update supported harness accents.
+
+When the user changes weather:
+
+- Update the sky.
+- Update clouds.
+- Update sunlight.
+- Update haze.
+- Update vegetation wind.
+- Update the preview simulation environment.
+
+Do not reload the entire page.
+
+Do not rebuild the complete scene for simple material changes.
+
+## 30.7 Transition Into Flight
+
+When the user selects Start Flight:
+
+1. Validate the selected configuration.
+2. Initialize the correct simulation state.
+3. Transition the camera smoothly.
+4. Fade out the title interface.
+5. Activate flight controls.
+6. Activate the HUD.
+7. Activate appropriate audio.
+8. Begin the selected flight scenario.
+
+Prevent duplicate render loops, duplicated audio, or stale simulation state.
+
+---
+
+# 31. PROFESSIONAL DESIGN SYSTEM
+
+Use a premium aviation-inspired visual identity.
+
+Color palette:
+
+- Primary: #081525
+- Secondary: #10263D
+- Accent: #FF9100
+- Surface: #14283C
+- Background: #081525
+- Text: #F8FAFC
+- Muted: #94A3B8
+- Success: #10B981
+- Warning: #F59E0B
+- Danger: #EF4444
+
+Typography:
+
+IRANSansX for all Persian UI.
+
+Use tabular numerals for telemetry where supported.
+
+Design principles:
+
+- Professional aviation aesthetics
+- Minimalist visual hierarchy
+- High readability
+- Consistent spacing
+- RTL correctness
+- Responsive design
+- Accessible interaction
+- Reduced-motion support
+- Strong contrast
+- Controlled use of accent color
+
+Avoid:
+
+- Generic website templates
+- Dashboard-style clutter
+- Oversized rounded cards
+- Excessive glass effects
+- Neon gaming interfaces
+- Unnecessary decorative gradients
+- Inconsistent typography
+
+The interface must feel like a professional simulator.
+
+---
+
+# 32. FLIGHT HUD AND TELEMETRY
+
+Preserve the existing HUD and improve its visual hierarchy.
+
+Display:
+
+- AMSL altitude
+- AGL altitude
+- Airspeed
+- Ground speed
+- Vertical speed
+- Heading
+- Flight time
+- Glide ratio
+- Distance from takeoff
+- Wing state
+- Left brake input
+- Right brake input
+- Speedbar state
+- Wind information
+- Radio status
+
+Use compact instrument groups.
+
+Keep the center of the screen clear.
+
+Ensure all values originate from actual simulation state.
+
+Provide optional:
+
+- Minimal HUD
+- Full HUD
+- Training HUD
+- Hidden HUD
+- Cinematic mode
+
+Do not update the entire React component tree every render frame.
+
+Use efficient telemetry subscriptions and controlled update frequencies.
+
+---
+
+# 33. PROFESSIONAL VARIOMETER
+
+Improve the digital and acoustic variometer.
+
+Include:
+
+- Current vertical speed
+- Vertical speed bar
+- Climb indication
+- Sink indication
+- Configurable audio sensitivity
+- Configurable volume
+- Mute option
+
+Audio behavior must correspond to simulated vertical speed.
+
+Avoid unstable or excessively repetitive audio.
+
+Use appropriate filtering to prevent noisy telemetry from producing distracting sound artifacts.
+
+---
+
+# 34. GPS AND MINI-MAP
+
+Preserve the existing mini-map.
+
+Improve it with:
+
+- Pilot position
+- Flight track
+- Takeoff location
+- Verified landing areas
+- Heading indicator
+- Wind direction
+- Terrain contours where available
+- Geographic landmarks
+- Distance scale
+
+Use geographic data consistently with the 3D world.
+
+Do not invent landing areas or represent unverified areas as officially approved landing zones.
+
+Support map rotation and north-up modes where practical.
+
+---
+
+# 35. CAMERA SYSTEM
+
+Preserve the existing four primary camera modes:
+
+1. Third-Person Chase Camera
+2. First-Person Pilot Camera
+3. Equipment Close-Up Camera
+4. Landing Station Camera
+
+Improve each camera.
+
+## Chase Camera
+
+- Smooth follow
+- Configurable distance
+- Natural damping
+- Stable horizon behavior
+- Full canopy visibility where appropriate
+
+## First-Person Camera
+
+- Anatomically correct eye position
+- Natural head movement
+- Cockpit visibility
+- Appropriate field of view
+- No clipping through helmet geometry
+
+## Equipment Camera
+
+- Detailed risers
+- Carabiners
+- Gloves
+- Cockpit
+- Helmet
+- Harness
+- Canopy attachment system
+
+## Landing Camera
+
+- Stable view of the landing area
+- Correct pilot tracking
+- Clear terrain contact
+
+Optional additional modes:
+
+- Free camera
+- Wing inspection camera
+- Cinematic orbit
+- Replay camera
+- Photo mode
+
+Camera shake must be subtle and configurable.
+
+---
+
+# 36. PILOT ANIMATION STATE MACHINE
+
+Create or improve an animation state machine supporting:
+
+- Standing idle
+- Preflight preparation
+- Holding risers
+- Ground handling
+- Inflation
+- Running
+- Takeoff
+- Entering the pod
+- Normal flight
+- Weight shifting
+- Left braking
+- Right braking
+- Symmetric braking
+- Speedbar activation
+- Looking around
+- Turbulence reaction
+- Landing approach
+- Exiting the pod
+- Landing run
+- Ground impact
+
+Use animation blending and procedural IK.
+
+Avoid abrupt transitions.
+
+Animation state must follow the simulation state.
+
+Do not allow the animation system to override authoritative physics.
+
+---
+
+# 37. IMMERSIVE ENVIRONMENTAL AUDIO
+
+Preserve all existing audio.
+
+Improve:
+
+- Wind sound
+- Fabric flutter
+- Equipment movement
+- Ground footsteps
+- Running footsteps
+- Variometer
+- Radio
+- Mountain ambience
+- Ground contact
+- Crash sound where appropriate
+
+Wind audio must respond to:
+
+- Airspeed
+- Relative airflow
+- Gusts
+- Camera position
+
+Use spatial audio where beneficial.
+
+Avoid excessive audio layering.
+
+Handle browser autoplay restrictions correctly.
+
+---
+
+# 38. CRASH AND DAMAGE VISUALIZATION
+
+Preserve existing crash mechanics.
+
+Improve visual consequences using:
+
+- Ground-contact canopy deformation
+- Fabric crumpling
+- Deflated cells
+- Slack suspension lines
+- Harness ground contact
+- Appropriate pilot animation
+- Terrain-conforming wreckage
+- Existing damage indicators
+
+Keep damage behavior consistent with simulation state.
+
+Avoid arbitrary explosions, unrealistic destruction, or unrelated visual effects.
+
+Prevent damaged geometry from producing NaN values, invalid normals, or WebGL errors.
+
+---
+
+# 39. PERFORMANCE ENGINEERING
+
+Photorealism must not come at the cost of unusable performance.
+
+Optimize both CPU and GPU workloads.
+
+Implement where appropriate:
+
+- Frustum culling
+- Distance culling
+- LOD
+- InstancedMesh
+- Geometry batching
+- Texture compression
+- Mesh compression
+- Lazy loading
+- Asset streaming
+- Object pooling
+- Reusable vectors and matrices
+- Shader precompilation
+- Adaptive pixel ratio
+- Dynamic resolution
+- Render target reuse
+- GPU resource disposal
+- Web Workers for suitable workloads
+
+Avoid avoidable per-frame allocations.
+
+Do not recreate materials, textures, geometries, or large arrays inside the animation loop.
+
+Avoid synchronous blocking operations during flight.
+
+Do not perform React state updates at full render frequency unless technically necessary.
+
+Profile before introducing complex optimization techniques.
+
+---
+
+# 40. GRAPHICS QUALITY PRESETS
+
+Provide five selectable quality modes.
+
+## LOW
+
+- Simplified terrain LOD
+- Reduced vegetation
+- Low-resolution shadows
+- Cloud billboards
+- Reduced texture resolution
+- Minimal post-processing
+
+## MEDIUM
+
+- PBR materials
+- Moderate terrain detail
+- Dynamic shadows
+- Layered clouds
+- Moderate vegetation
+- Basic atmospheric effects
+
+## HIGH
+
+- Detailed equipment
+- High-quality terrain
+- Improved shadows
+- Advanced atmospheric effects
+- Optimized volumetric clouds
+- Ambient occlusion
+
+## ULTRA
+
+- Maximum supported equipment detail
+- Highest appropriate texture resolution
+- Advanced volumetric clouds
+- High-quality shadows
+- Cinematic atmospheric rendering
+- Premium material effects
+
+## AUTO
+
+- Initial hardware capability assessment
+- Performance sampling
+- Adaptive pixel ratio
+- Adaptive cloud quality
+- Adaptive shadow resolution
+- Controlled quality adjustments
+
+Avoid frequent visible quality oscillations.
+
+Use hysteresis and gradual transitions.
+
+Do not allow graphics settings to change flight physics.
+
+---
+
+# 41. PERFORMANCE TARGETS
+
+Establish measurable performance targets.
+
+Reference desktop target:
+
+- 1920 × 1080 resolution
+- Approximately 60 FPS on a documented mid-range reference GPU
+- Stable frame pacing
+- Responsive controls
+
+Lower-performance target:
+
+- Approximately 30 FPS on supported lower-end hardware
+- Reduced graphics settings
+- Stable simulation behavior
+
+Evaluate 1440p and higher resolutions where practical.
+
+Suggested initial performance budgets:
+
+- CPU frame budget: approximately 6–8 ms on reference hardware
+- GPU frame budget: approximately 10–14 ms on reference hardware
+- Total frame time target: approximately 16.7 ms for 60 FPS
+
+These are engineering targets, not guaranteed performance claims.
+
+Measure actual performance and revise budgets accordingly.
+
+Support reduced-quality rendering for limited hardware.
+
+If WebGL 2 is unavailable or software rendering is unusably slow, display a clear compatibility message.
+
+Do not promise 60 FPS under software WebGL rendering.
+
+Handle WebGL context loss and restoration gracefully.
+
+---
+
+# 42. ASSET LOADING AND STARTUP EXPERIENCE
+
+Implement an optimized startup sequence.
+
+Prioritize loading:
+
+1. Core application
+2. Essential terrain
+3. Pilot
+4. Canopy
+5. Essential materials
+6. Title interface
+7. Secondary environment assets
+8. High-resolution optional assets
+
+Provide a professional Persian loading screen.
+
+Show meaningful progress based on actual loading tasks.
+
+Do not display fake progress percentages.
+
+Use:
+
+- Asset caching
+- Versioned assets
+- Lazy loading
+- Progressive detail
+- Error handling
+- Retry controls
+
+The title screen should become interactive as soon as essential assets are ready.
+
+---
+
+# 43. OPTIONAL AI PARAGLIDERS
+
+After the main simulator is stable, evaluate distant AI paraglider traffic.
+
+Requirements:
+
+- Realistic visual scale
+- Appropriate canopy shapes
+- Consistent wind movement
+- Plausible flight paths
+- Efficient LOD
+- Low CPU and GPU overhead
+
+AI gliders must not interfere with existing gameplay.
+
+Do not implement complex traffic physics before completing the primary player simulation.
+
+---
+
+# 44. FLIGHT REPLAY SYSTEM
+
+After stabilizing the required upgrades, optionally implement replay.
+
+Record:
+
+- Position
+- Orientation
+- Altitude
+- Airspeed
+- Ground speed
+- Vertical speed
+- Control inputs
+- Canopy state
+- Weather state
+- Flight events
+
+Provide:
+
+- Replay timeline
+- Pause
+- Slow motion
+- Camera switching
+- Event markers
+- Flight path visualization
+- JSON export
+- IGC export only if implemented correctly
+
+Avoid excessive memory usage.
+
+Ensure replay does not alter live simulation state.
+
+---
+
+# 45. FLIGHT REPORT AND EDUCATIONAL ANALYSIS
+
+Optionally provide a post-flight report.
+
+Include:
+
+- Flight duration
+- Maximum AMSL altitude
+- Maximum AGL altitude
+- Maximum climb rate
+- Maximum sink rate
+- Distance traveled
+- Maximum speed
+- Recorded collapse events
+- Recorded stall events
+- Takeoff result
+- Landing result
+- Landing target distance
+- Altitude chart
+- Speed chart
+- Vertical speed chart
+- Flight path
+
+Use only recorded simulation data.
+
+Clearly document scoring criteria.
+
+Do not present simulator scores as real-world pilot certification or competency approval.
+
+---
+
+# 46. DEVELOPER DEBUG TOOLS
+
+Create a hidden developer panel.
+
+Display:
+
+- FPS
+- Frame time
+- CPU timing
+- GPU timing where supported
+- Draw calls
+- Triangle count
+- Texture memory estimates
+- Active terrain tiles
+- Active LOD
+- Physics update rate
+- Canopy state
+- Inflation state
+- Line tension
+- Wind vector
+- Lift vector
+- Drag vector
+- Angle of attack
+- Collision state
+- Shader status
+
+Optional debug visualizations:
+
+- Wind field
+- Thermal zones
+- Ridge lift
+- Collision geometry
+- Force vectors
+- Pilot skeleton
+- IK targets
+- Line attachment points
+- Canopy pressure approximation
+
+Disable debug visualization in normal gameplay.
+
+---
+
+# 47. VISUAL QUALITY ACCEPTANCE TESTS
+
+Capture and inspect actual rendered screenshots.
+
+Mandatory views:
+
+1. Cinematic title screen
+2. Ground-ready canopy
+3. Inflation sequence
+4. Ground launch
+5. Takeoff
+6. Free-flight chase camera
+7. First-person camera
+8. Equipment close-up
+9. Backlit canopy
+10. Leading-edge intake close-up
+11. Pod harness close-up
+12. Pilot glove close-up
+13. Riser and carabiner close-up
+14. Zagros landscape
+15. Veys landmarks
+16. Valley haze
+17. Landing
+18. Crash deformation
+
+Inspect for:
+
+- Anatomical correctness
+- Realistic equipment proportions
+- Correct suspension connections
+- Natural canopy curvature
+- Visible intake depth
+- Appropriate fabric translucency
+- Correct material response
+- Realistic outdoor reflections
+- Terrain grounding
+- Natural atmospheric depth
+- Camera clipping
+- Geometry intersections
+- Shadow artifacts
+- Texture repetition
+- Z-fighting
+- Incorrect normals
+- Floating objects
+
+Do not approve the visual upgrade based only on successful compilation.
+
+---
+
+# 48. FUNCTIONAL REGRESSION TESTS
+
+Verify all original features.
+
+Required tests:
+
+- Existing controls
+- Ground handling
+- Inflation
+- A-riser transition
+- Off-riser transition
+- Takeoff
+- Brake controls
+- Thermal soaring
+- Existing SIV mechanics
+- Asymmetric collapse
+- Stall
+- Speedbar
+- Landing evaluation
+- Ground collision
+- Crash deformation
+- Damage state
+- Instructor radio
+- AGL warning
+- Four weather presets
+- Four wing palettes
+- Four primary cameras
+- HUD
+- Variometer
+- Mini-map
+- Existing game modes
+
+Compare against the baseline.
+
+Document every intentional behavior change.
+
+Fix unintended regressions before continuing.
+
+---
+
+# 49. PERFORMANCE AND STABILITY TESTS
+
+Test:
+
+- 1080p rendering
+- 1440p rendering where supported
+- All graphics presets
+- Long-duration flight of at least 30 minutes
+- Repeated weather changes
+- Repeated wing palette changes
+- Repeated camera switching
+- Repeated title-to-flight transitions
+- Repeated flight restarts
+- Browser resize
+- Fullscreen transitions
+- Background tab suspension
+- Asset loading failures
+- WebGL context loss
+- GPU resource cleanup
+- Memory growth
+- Audio cleanup
+
+Check:
+
+- Console errors
+- WebGL errors
+- Shader compilation errors
+- Invalid geometry
+- NaN physics values
+- Duplicate animation loops
+- Duplicate event listeners
+- Memory leaks
+
+Report measured results rather than assumed performance.
+
+---
+
+# 50. IMPLEMENTATION ROADMAP
+
+Execute development in controlled phases.
+
+## PHASE 00 — Repository Audit
+
+Inspect the existing implementation.
+
+Create baseline screenshots, feature inventory, and performance measurements.
+
+## PHASE 01 — Engine Stabilization
+
+Separate simulation, rendering, UI, and asset responsibilities where necessary.
+
+Protect existing physics.
+
+## PHASE 02 — Asset Pipeline
+
+Implement model loading, compression, texture handling, asset manifests, and resource lifecycle management.
+
+## PHASE 03 — Canopy Reconstruction
+
+Implement detailed double-surface geometry, open intakes, internal ribs, fabric material, and dynamic deformation.
+
+## PHASE 04 — Suspension Rig
+
+Implement detailed lines, cascades, risers, maillons, brake toggles, and attachment systems.
+
+## PHASE 05 — Pilot Reconstruction
+
+Implement anatomical character geometry, rigging, clothing, gloves, helmet, and animation.
+
+## PHASE 06 — Pod Harness and Cockpit
+
+Implement realistic harness geometry, equipment, live instruments, and radio.
+
+## PHASE 07 — Geographic Terrain
+
+Implement real-world elevation data, terrain tiles, local landmarks, and collision alignment.
+
+## PHASE 08 — Environment Materials
+
+Implement Zagros rock materials, vegetation, roads, agricultural fields, and ground details.
+
+## PHASE 09 — Atmospheric Rendering
+
+Implement physical sky, outdoor IBL, clouds, haze, sunlight, and weather integration.
+
+## PHASE 10 — Cinematic Title Screen
+
+Implement live 3D preview, cinematic cameras, Persian side controls, and smooth flight entry.
+
+## PHASE 11 — HUD and Audio
+
+Improve instrumentation, camera modes, environmental audio, and instructor radio integration.
+
+## PHASE 12 — Performance Optimization
+
+Profile and optimize rendering, physics, memory, asset loading, and graphics presets.
+
+## PHASE 13 — Validation
+
+Complete visual, functional, physics, and performance testing.
+
+## PHASE 14 — Optional Extensions
+
+Implement replay, flight reports, photo mode, and AI gliders only after the required features are stable.
+
+At the end of every phase:
+
+- Execute the application.
+- Run relevant tests.
+- Run TypeScript checks.
+- Run production build.
+- Inspect actual screenshots.
+- Record performance changes.
+- Fix regressions.
+- Create a safe checkpoint.
+- Document completed and incomplete work.
+
+Do not proceed blindly through all phases without validation.
+
+---
+
+# 51. REQUIRED ENGINEERING DOCUMENTATION
+
+Create and maintain documentation appropriate to the repository.
+
+Recommended files:
+
+- ARCHITECTURE.md
+- IMPLEMENTATION_PLAN.md
+- ASSET_MANIFEST.md
+- GEOGRAPHIC_DATA.md
+- PHYSICS_VALIDATION.md
+- PERFORMANCE_REPORT.md
+- VISUAL_ACCEPTANCE.md
+- CHANGELOG.md
+- KNOWN_LIMITATIONS.md
+
+Document:
+
+- Technical decisions
+- Modified modules
+- External dependencies
+- Asset sources
+- Asset licenses
+- Geographic accuracy
+- Physics assumptions
+- Performance measurements
+- Known limitations
+- Remaining tasks
+
+Do not create documentation that claims unimplemented functionality.
+
+---
+
+# 52. STRICT ANTI-PATTERNS
+
+The following are unacceptable:
+
+- Replacing the project with a static demonstration
+- Removing working flight mechanics
+- Using rigid canopy geometry
+- Painting fake air intakes onto the canopy
+- Creating anatomically incorrect pilot geometry
+- Creating floating hands or disconnected risers
+- Using studio lighting for an outdoor environment
+- Creating generic mountains unrelated to Veys
+- Fabricating geographic coordinates
+- Fabricating historical architecture
+- Adding unverified flight behavior
+- Using excessive bloom to simulate realism
+- Adding decorative effects instead of improving geometry
+- Hiding the 3D environment behind a large modal
+- Claiming photorealism without visual inspection
+- Claiming performance without measurements
+- Claiming full physics accuracy without validation
+- Introducing permanent placeholder assets
+- Ignoring console or WebGL errors
+- Silently removing existing functionality
+
+---
+
+# 53. PRIORITY ORDER
+
+If technical constraints require trade-offs, prioritize:
+
+P0 — Existing functionality and simulation stability.
+
+P1 — Correct canopy geometry, suspension rig, and pilot equipment.
+
+P2 — Real-world terrain and geographically appropriate environment.
+
+P3 — Atmospheric rendering and natural lighting.
+
+P4 — Cinematic title screen and professional Persian UI.
+
+P5 — Rendering performance and scalable quality.
+
+P6 — Optional features and additional visual effects.
+
+Never sacrifice core simulation behavior for decorative graphics.
+
+---
+
+# 54. DEFINITION OF DONE
+
+The project may be considered complete only when:
+
+- The existing application runs successfully.
+- All mandatory original features remain functional.
+- The canopy has realistic double-surface geometry.
+- Open cell intakes are visibly modeled.
+- The suspension system is correctly connected.
+- The pilot has natural anatomical proportions.
+- The harness resembles professional paragliding equipment.
+- The helmet and gloves support close-up inspection.
+- The cockpit displays actual telemetry.
+- The terrain uses verified geographic data wherever available.
+- The environment visually resembles the Zagros region.
+- The title screen is a live cinematic 3D experience.
+- The Persian interface uses IRANSansX.
+- Weather and wing selections update the live scene.
+- Graphics quality is scalable.
+- Performance is measured.
+- Regression tests pass.
+- Production build succeeds.
+- No unresolved critical runtime errors remain.
+- Remaining limitations are explicitly documented.
+
+If any requirement cannot be completed, report it as incomplete.
+
+Do not mark partially implemented features as finished.
+
+---
+
+# 55. FINAL DELIVERY
+
+Deliver:
+
+1. Complete working source code.
+2. Production build.
+3. Updated project architecture.
+4. Optimized 3D assets.
+5. Shader implementations.
+6. Asset manifest and licenses.
+7. Geographic data documentation.
+8. Physics preservation report.
+9. Functional regression results.
+10. Performance benchmark results.
+11. Before-and-after screenshots.
+12. Actual screenshots of all mandatory camera views.
+13. Installation and execution instructions.
+14. Known limitations.
+15. Remaining implementation tasks.
+
+Do not return only recommendations or sample code.
+
+Implement the improvements directly inside the existing repository.
+
+---
+
+# 56. FINAL EXECUTION COMMAND
+
+Begin by inspecting the actual repository.
+
+Identify the current architecture, existing features, asset limitations, physics dependencies, and rendering bottlenecks.
+
+Create a safe checkpoint.
+
+Then execute the implementation roadmap phase by phase.
+
+Make real changes to the project.
+
+Run the application after every significant implementation.
+
+Inspect the actual rendered result.
+
+Fix visual defects rather than hiding them with effects.
+
+Protect the existing simulation.
+
+Do not invent geographic or aerodynamic data.
+
+Use verified assets and references.
+
+Maintain Persian RTL typography throughout the user experience.
+
+Continue implementation until the required acceptance criteria are satisfied or a genuine technical blocker is identified.
+
+If a blocker occurs, explain precisely:
+
+- What is missing
+- Why it is required
+- Which features are affected
+- What alternative is available
+- What has already been completed
+
+Do not stop after creating a development plan.
+
+Do not claim success without evidence.
+
+The final experience must make the user feel as though they are standing on the Bisheh-Kouh takeoff site, wearing authentic paragliding equipment, preparing to launch over the real landscape of Veys, Kermanshah.
+
+The canopy must look like an actual paraglider.
+
+The pilot must look like an actual pilot.
+
+The harness must look like actual flight equipment.
+
+The landscape must look like the Zagros Mountains.
+
+The atmosphere must look like real outdoor daylight.
+
+The interface must feel like a premium professional flight simulator.
+
+The physics must remain stable and functional.
+
+The application must remain playable.
+
+**BUILD THE MOST VISUALLY AUTHENTIC AND TECHNICALLY CREDIBLE WEB-BASED VEYS PARAGLIDING SIMULATOR POSSIBLE WITHIN THE AVAILABLE HARDWARE, DATA, AND ASSET CONSTRAINTS.**
+
+**VEYS FLIGHT SIMULATOR**
+
+**REAL TERRAIN. REALISTIC EQUIPMENT. DYNAMIC FLIGHT.**
+
+**ENGINEERED FOR THE SKY.**

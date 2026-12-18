@@ -14,9 +14,9 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background-color: #070d16;
+    background-color: #081525;
     color: #f8fafc;
-    font-family: 'Vazirmatn', system-ui, -apple-system, Tahoma, sans-serif;
+    font-family: 'IRANSansX', 'Vazirmatn', system-ui, -apple-system, Tahoma, sans-serif;
     user-select: none;
     -webkit-user-select: none;
   }

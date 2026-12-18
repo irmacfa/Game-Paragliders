@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -11,8 +10,10 @@ import {
   CameraMode,
   FlightMode,
   FlightResult,
+  GraphicsQuality,
   LZ_POS,
   PILOT_STAND_H,
+  resolveGraphicsProfile,
   SHRINE_POS,
   TAKEOFF_POS,
   TelemetrySnapshot,
@@ -26,6 +27,7 @@ import {
   sanitizeGeminiGraphicsConfig,
 } from './geminiGraphics';
 import { createParagliderModel, ParagliderModel } from './paragliderModel';
+import { getHighwayZ, sampleHighwayPose, stepHighwayTraffic } from './highway';
 import {
   createInitialFlightState,
   createThermalLayout,
@@ -91,6 +93,11 @@ export class ParagliderEngine {
   private weatherKey: WeatherKey = 'spring_morning';
   private flightMode: FlightMode = 'free';
   private wingKey: WingPaletteKey = 'sunset';
+  private graphicsQuality: GraphicsQuality = 'auto';
+  private cloudDensityScale = 1.0;
+  private currentShadowSize = 2048;
+  private bloomEnabled = true;
+  private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private showThermals = true;
   private paused = false;
   private disposed = false;
@@ -128,7 +135,6 @@ export class ParagliderEngine {
   private readonly _eyeLocal = new THREE.Vector3();
   private readonly _tipLocal = new THREE.Vector3();
   private readonly _lookDir = new THREE.Vector3();
-  private readonly _carLerpPos = new THREE.Vector3();
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks) {
     this.container = container;
@@ -142,24 +148,27 @@ export class ParagliderEngine {
     const h = container.clientHeight || window.innerHeight;
     this.camera = new THREE.PerspectiveCamera(60, w / h, 0.15, 22000);
 
+    const initQuality = resolveGraphicsProfile(
+      this.graphicsQuality,
+      this.isSoftwareGl,
+      window.devicePixelRatio || 1
+    );
+    this.cloudDensityScale = initQuality.cloudDensity;
+    this.currentShadowSize = initQuality.shadowMapSize;
+    this.bloomEnabled = initQuality.bloomEnabled;
+
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.setPixelRatio(initQuality.pixelRatio);
+    this.renderer.shadowMap.enabled = initQuality.shadowsEnabled;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
-
-    // Studio/outdoor environment reflection map for PBR materials & visor
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 1.05;
-    pmrem.dispose();
 
     // Non-shadow sky-fill key light to bring out chest harness, Cobra buckle, maillons, and glove relief
     this.pilotFillLight = new THREE.DirectionalLight(0xe0f2fe, 0.44);
@@ -168,6 +177,7 @@ export class ParagliderEngine {
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.world = buildVeysWorld(this.scene, maxAniso);
+    this.world.sunLight.castShadow = initQuality.shadowsEnabled;
     this.gpsDisplay = new LiveGpsDisplay(maxAniso);
     this.playerModel = createParagliderModel(
       this.wingKey,
@@ -183,10 +193,11 @@ export class ParagliderEngine {
 
     if (!this.isSoftwareGl) {
       const composer = new EffectComposer(this.renderer);
-      composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      composer.setPixelRatio(initQuality.pixelRatio);
       composer.setSize(w, h);
       composer.addPass(new RenderPass(this.scene, this.camera));
       const bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.45, 0.88);
+      bloomPass.enabled = this.bloomEnabled;
       composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
       this.composer = composer;
@@ -303,6 +314,48 @@ export class ParagliderEngine {
     this.playerModel.setPalette(key);
   }
 
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.graphicsQuality = quality;
+    const resolved = resolveGraphicsProfile(
+      quality,
+      this.isSoftwareGl,
+      window.devicePixelRatio || 1
+    );
+
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.renderer.setPixelRatio(resolved.pixelRatio);
+    this.renderer.setSize(w, h);
+    this.renderer.shadowMap.enabled = resolved.shadowsEnabled;
+    this.world.sunLight.castShadow = resolved.shadowsEnabled;
+
+    if (this.currentShadowSize !== resolved.shadowMapSize) {
+      this.currentShadowSize = resolved.shadowMapSize;
+      this.world.sunLight.shadow.mapSize.set(resolved.shadowMapSize, resolved.shadowMapSize);
+      this.world.sunLight.shadow.map?.dispose();
+      this.world.sunLight.shadow.map = null;
+    }
+
+    this.bloomEnabled = resolved.bloomEnabled;
+    if (this.composer) {
+      this.composer.setPixelRatio(resolved.pixelRatio);
+      this.composer.setSize(w, h);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.enabled = resolved.bloomEnabled;
+    }
+
+    if (Math.abs(this.cloudDensityScale - resolved.cloudDensity) > 0.05) {
+      this.cloudDensityScale = resolved.cloudDensity;
+      this.world.rebuildCloudsAndThermals(
+        this.weatherKey,
+        this.thermals,
+        this.showThermals,
+        this.cloudDensityScale
+      );
+    }
+  }
+
   public setTouchKey(code: string, active: boolean): void {
     if (active) {
       this.audio.ensureResumed();
@@ -411,6 +464,54 @@ export class ParagliderEngine {
     this.callbacks.onRadioChange(this.audio.radioEnabled);
   }
 
+  private rebuildOutdoorEnvironment(cfg: GeminiGraphicsConfig, sunDir: THREE.Vector3): void {
+    const envScene = new THREE.Scene();
+    const skyGeo = new THREE.SphereGeometry(20, 24, 16);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        uTop: { value: new THREE.Color(cfg.skyTop) },
+        uHorizon: { value: new THREE.Color(cfg.skyHorizon) },
+        uGround: { value: new THREE.Color(cfg.hemiGroundColor) },
+        uSunCol: { value: new THREE.Color(cfg.sunColor) },
+        uSunDir: { value: sunDir.clone().normalize() },
+      },
+      vertexShader: `varying vec3 vDir;
+void main() {
+  vDir = normalize(position);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+      fragmentShader: `uniform vec3 uTop;
+uniform vec3 uHorizon;
+uniform vec3 uGround;
+uniform vec3 uSunCol;
+uniform vec3 uSunDir;
+varying vec3 vDir;
+void main() {
+  vec3 d = normalize(vDir);
+  vec3 col = d.y >= 0.0
+    ? mix(uHorizon, uTop, pow(clamp(d.y, 0.0, 1.0), 0.55))
+    : mix(uHorizon * 0.72, uGround * 0.85, pow(clamp(-d.y, 0.0, 1.0), 0.55));
+  float s = max(dot(d, normalize(uSunDir)), 0.0);
+  col += uSunCol * (pow(s, 14.0) * 0.45 + pow(s, 96.0) * 1.4);
+  gl_FragColor = vec4(col, 1.0);
+}`,
+    });
+    const envSphere = new THREE.Mesh(skyGeo, skyMat);
+    envScene.add(envSphere);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const rt = pmrem.fromScene(envScene, 0.028);
+    pmrem.dispose();
+    skyGeo.dispose();
+    skyMat.dispose();
+
+    this.envRenderTarget?.dispose();
+    this.envRenderTarget = rt;
+    this.scene.environment = rt.texture;
+    this.scene.environmentIntensity = 0.86;
+  }
+
   private applyWeatherPreset(key: WeatherKey): void {
     this.weatherKey = key;
     const p = WEATHER_PRESETS[key];
@@ -427,6 +528,7 @@ export class ParagliderEngine {
 
     this.world.skyUniforms.sunDir.value.copy(this._sunDir);
     this.world.sunLight.userData.dir = this._sunDir.clone();
+    this.playerModel.setSunDirection(this._sunDir);
 
     this.pilotFillLight.position.set(
       -this._sunDir.x * 120,
@@ -436,7 +538,12 @@ export class ParagliderEngine {
 
     this.applyGeminiGraphicsConfig(getDefaultGraphicsConfig(key));
     this.thermals = createThermalLayout(key);
-    this.world.rebuildCloudsAndThermals(key, this.thermals, this.showThermals);
+    this.world.rebuildCloudsAndThermals(
+      key,
+      this.thermals,
+      this.showThermals,
+      this.cloudDensityScale
+    );
   }
 
   public applyGeminiGraphicsConfig(rawConfig: Partial<GeminiGraphicsConfig>): GeminiGraphicsConfig {
@@ -467,6 +574,8 @@ export class ParagliderEngine {
       this.bloomPass.strength = cfg.bloomStrength;
       this.bloomPass.threshold = cfg.bloomThreshold;
     }
+
+    this.rebuildOutdoorEnvironment(cfg, this._sunDir);
     return cfg;
   }
 
@@ -528,13 +637,17 @@ export class ParagliderEngine {
   private readonly handleResize = () => {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
-    const pxRatio = this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const resolved = resolveGraphicsProfile(
+      this.graphicsQuality,
+      this.isSoftwareGl,
+      window.devicePixelRatio || 1
+    );
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(pxRatio);
+    this.renderer.setPixelRatio(resolved.pixelRatio);
     if (this.composer) {
-      this.composer.setPixelRatio(pxRatio);
+      this.composer.setPixelRatio(resolved.pixelRatio);
       this.composer.setSize(w, h);
     }
     if (this.bloomPass) {
@@ -632,16 +745,62 @@ export class ParagliderEngine {
     if (!this.paused) {
       this.simTime += dt;
       if (this.state.phase === 'MENU') {
-        const ang = this.simTime * 0.09;
-        const camX = TAKEOFF_POS.x - 105 + Math.sin(ang) * 75;
-        const camZ = TAKEOFF_POS.z - 95 + Math.cos(ang * 0.7) * 35;
+        const launchHdg = (196 * Math.PI) / 180;
+        const takeoffGroundY = getTerrainHeight(TAKEOFF_POS.x, TAKEOFF_POS.z);
+        const pilotY = takeoffGroundY + PILOT_STAND_H;
+        this.playerModel.root.position.set(TAKEOFF_POS.x, pilotY, TAKEOFF_POS.z);
+        this.playerModel.root.rotation.set(0, -launchHdg, 0, 'YXZ');
+        this.playerModel.podSock.visible = false;
+        this.playerModel.speedBarLoop.visible = false;
+        this.playerModel.legL.hip.visible = true;
+        this.playerModel.legR.hip.visible = true;
+        this.playerModel.legL.hip.rotation.set(0.05, 0, 0);
+        this.playerModel.legL.knee.rotation.set(0.04, 0, 0);
+        this.playerModel.legR.hip.rotation.set(-0.06, 0, 0);
+        this.playerModel.legR.knee.rotation.set(0.06, 0, 0);
+        this.playerModel.riserPivot.rotation.set(
+          0.045 + Math.sin(this.simTime * 1.15) * 0.022,
+          Math.sin(this.simTime * 0.65) * 0.018,
+          Math.sin(this.simTime * 0.85) * 0.022
+        );
+        this.playerModel.setArmPose(0.06, 0.06, 1.0, 0.96, 0, true);
+        this.playerModel.setRadioActiveGlow(false);
+        this.playerModel.updateCanopyDeform(0.08, 0.08, 0, 0, this.simTime, 0);
+
+        const { deg } = getCompassDirectionFa(launchHdg);
+        this.gpsDisplay.update(Math.round(BASE_MSL + pilotY), 0, 14, deg);
+
+        const sDir = (this.world.sunLight.userData.dir as THREE.Vector3) || this._sunDir;
+        this.world.sunLight.position
+          .set(TAKEOFF_POS.x, pilotY, TAKEOFF_POS.z)
+          .addScaledVector(sDir, 1500);
+        this.world.sunLight.target.position.set(TAKEOFF_POS.x, pilotY, TAKEOFF_POS.z);
+        this.world.sunLight.target.updateMatrixWorld();
+
+        // Cinematic 3/4 showcase camera framing pilot, inflated wing & Bisheh-Kouh cleanly
+        const isWideViewport = this.camera.aspect >= 1.15;
+        const orbitAngle = launchHdg + (isWideViewport ? 0.44 : 0.52) + Math.sin(this.simTime * 0.13) * 0.20;
+        const dist = isWideViewport ? 14.4 : 19.6;
+        const camX = TAKEOFF_POS.x + Math.sin(orbitAngle) * dist;
+        const camZ = TAKEOFF_POS.z - Math.cos(orbitAngle) * dist;
         const groundBelow = getTerrainHeight(camX, camZ);
         this.camera.position.set(
           camX,
-          Math.max(groundBelow + 44, 468 + Math.sin(ang * 0.5) * 16),
+          Math.max(
+            groundBelow + 2.5,
+            pilotY + (isWideViewport ? 3.2 : 2.3) + Math.sin(this.simTime * 0.18) * 0.5
+          ),
           camZ
         );
-        this.camera.lookAt(75 + Math.sin(ang * 0.4) * 55, 345, 420);
+
+        // Shift lookAt target toward screen-right on desktop, and lower on mobile so pilot+canopy clear the bottom sheet
+        this._lookTarget.set(TAKEOFF_POS.x, pilotY + (isWideViewport ? 3.25 : 0.45), TAKEOFF_POS.z);
+        this._lookDir.subVectors(this._lookTarget, this.camera.position).normalize();
+        this._eyeLocal.set(0, 1, 0);
+        this._tipLocal.crossVectors(this._lookDir, this._eyeLocal).normalize();
+        this._lookTarget.addScaledVector(this._tipLocal, isWideViewport ? 2.85 : 0.0);
+        this.camera.lookAt(this._lookTarget);
+
         this.world.skyDome.position.copy(this.camera.position);
         this.updateAmbientActors(dt);
       } else {
@@ -687,7 +846,7 @@ export class ParagliderEngine {
       this.world.updateAtmosphere(this.simTime);
     }
 
-    if (this.composer) {
+    if (this.composer && this.bloomEnabled) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -783,19 +942,14 @@ export class ParagliderEngine {
       this.world.anemometerHead.rotation.y += wSpd * dt * 2.4;
     }
 
-    const hp = this.world.highwayPoints;
-    if (hp.length > 2) {
-      for (const car of this.world.highwayCars) {
-        car.t += car.dir * car.speed * dt;
-        if (car.t > 1) car.t = 0;
-        if (car.t < 0) car.t = 1;
-        const idxF = car.t * (hp.length - 1);
-        const i0 = Math.floor(idxF);
-        const i1 = Math.min(hp.length - 1, i0 + 1);
-        this._carLerpPos.lerpVectors(hp[i0], hp[i1], idxF - i0);
-        car.mesh.position.copy(this._carLerpPos);
-        car.mesh.position.z += car.dir * 4.2;
-        car.mesh.rotation.y = Math.atan2(hp[i1].x - hp[i0].x, hp[i1].z - hp[i0].z);
+    const cars = this.world.highwayCars;
+    if (cars.length > 0) {
+      stepHighwayTraffic(cars, dt);
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i];
+        const pose = sampleHighwayPose(car.t, car.dir, car.laneOffset);
+        car.mesh.position.set(pose.x, getTerrainHeight(pose.x, pose.z) + 0.7, pose.z);
+        car.mesh.rotation.y = pose.yaw;
       }
     }
 
@@ -1015,14 +1169,28 @@ export class ParagliderEngine {
     mmCtx.lineTo(p2[0], p2[1]);
     mmCtx.stroke();
 
-    mmCtx.strokeStyle = 'rgba(251,191,36,0.45)';
-    mmCtx.lineWidth = 2;
+    mmCtx.strokeStyle = 'rgba(30,41,59,0.9)';
+    mmCtx.lineWidth = 6;
     mmCtx.beginPath();
-    p1 = toMM(-2500, 2180 - 2500 * 0.16);
-    p2 = toMM(2500, 2180 + 2500 * 0.16);
+    p1 = toMM(-5000, getHighwayZ(-5000));
+    p2 = toMM(5000, getHighwayZ(5000));
     mmCtx.moveTo(p1[0], p1[1]);
     mmCtx.lineTo(p2[0], p2[1]);
     mmCtx.stroke();
+
+    mmCtx.strokeStyle = 'rgba(251,191,36,0.85)';
+    mmCtx.lineWidth = 2;
+    mmCtx.beginPath();
+    mmCtx.moveTo(p1[0], p1[1]);
+    mmCtx.lineTo(p2[0], p2[1]);
+    mmCtx.stroke();
+
+    mmCtx.fillStyle = 'rgba(253,224,71,0.92)';
+    mmCtx.font = 'bold 10px sans-serif';
+    mmCtx.textAlign = 'left';
+    mmCtx.fillText('روانسر', 6, Math.max(12, Math.min(210, p1[1] - 6)));
+    mmCtx.textAlign = 'right';
+    mmCtx.fillText('کرمانشاه', 214, Math.max(12, Math.min(210, p2[1] - 6)));
 
     if (this.showThermals) {
       mmCtx.fillStyle = 'rgba(56,189,248,0.22)';
@@ -1149,7 +1317,8 @@ export class ParagliderEngine {
     for (const m of this.pilotExtraMaterials) m.dispose();
     this.pilotFillLight.dispose();
     this.composer?.dispose();
-    this.scene.environment?.dispose();
+    this.envRenderTarget?.dispose();
+    this.scene.environment = null;
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

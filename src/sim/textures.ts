@@ -1534,3 +1534,131 @@ export class LiveGpsDisplay {
     this.texture.dispose();
   }
 }
+
+export function createHighwayAsphaltTexture(maxAnisotropy = 8): THREE.CanvasTexture {
+  const w = 512;
+  const h = 512;
+  const cvs = document.createElement('canvas');
+  cvs.width = w;
+  cvs.height = h;
+  const ctx = cvs.getContext('2d')!;
+
+  // Gravel shoulder edges -> dark fresh asphalt carriageway
+  ctx.fillStyle = '#6f6552';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#262b33';
+  ctx.fillRect(16, 0, w - 32, h);
+
+  let seed = 517;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 16000; i++) {
+    const px = 16 + rand() * (w - 32);
+    const py = rand() * h;
+    const v = 30 + Math.round(rand() * 28);
+    ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+    ctx.fillRect(px, py, 2, 2);
+  }
+
+  // Subtle tire wear ruts in all 4 traffic lanes (u ~ 0.17, 0.34, 0.66, 0.83)
+  const laneCenters = [w * 0.18, w * 0.34, w * 0.66, w * 0.82];
+  for (const cx of laneCenters) {
+    const g = ctx.createLinearGradient(cx - 28, 0, cx + 28, 0);
+    g.addColorStop(0, 'rgba(15, 18, 24, 0)');
+    g.addColorStop(0.3, 'rgba(15, 18, 24, 0.24)');
+    g.addColorStop(0.5, 'rgba(15, 18, 24, 0.08)');
+    g.addColorStop(0.7, 'rgba(15, 18, 24, 0.24)');
+    g.addColorStop(1, 'rgba(15, 18, 24, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - 28, 0, 56, h);
+  }
+
+  // Crisp outer solid white shoulder lines
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+  ctx.fillRect(32, 0, 9, h);
+  ctx.fillRect(w - 41, 0, 9, h);
+
+  // Central median strip (dark concrete apron + double bright yellow edge lines)
+  ctx.fillStyle = '#3f454e';
+  ctx.fillRect(w * 0.44, 0, w * 0.12, h);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(w * 0.435, 0, 8, h);
+  ctx.fillRect(w * 0.565 - 8, 0, 8, h);
+
+  // Dashed white lane dividers separating fast/slow lanes in both carriageways (2 dashes per 20m tile)
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.88)';
+  const divLeft = w * 0.265;
+  const divRight = w * 0.735;
+  for (const dy of [28, 284]) {
+    ctx.fillRect(divLeft - 4, dy, 8, 136);
+    ctx.fillRect(divRight - 4, dy, 8, 136);
+  }
+
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+export function createHighwayGantrySignTexture(
+  maxAnisotropy = 4,
+  variant: 'route' | 'junction' = 'route'
+): THREE.CanvasTexture {
+  const w = 1024;
+  const h = 320;
+  const cvs = document.createElement('canvas');
+  cvs.width = w;
+  cvs.height = h;
+  const ctx = cvs.getContext('2d')!;
+
+  // Classic Iranian highway emerald-green overhead sign
+  ctx.fillStyle = '#065f46';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, w - 28, h - 28);
+
+  ctx.fillStyle = '#047857';
+  ctx.fillRect(28, 28, w - 56, 76);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (variant === 'junction') {
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 42px Vazirmatn, Tahoma, sans-serif';
+    ctx.fillText('خروجی سایت پرواز ویس و دشت بریموند  ↗', w * 0.5, 68);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 48px Vazirmatn, Tahoma, sans-serif';
+    ctx.fillText('کرمانشاه  ⬅     |     ➡  روانسر', w * 0.5, 194);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('KERMANSHAH 40 KM   •   VEYS SITE   •   RAVANSAR 25 KM', w * 0.5, 268);
+  } else {
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold 42px Vazirmatn, Tahoma, sans-serif';
+    ctx.fillText('بزرگراه کرمانشاه — روانسر', w * 0.5, 68);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 50px Vazirmatn, Tahoma, sans-serif';
+    ctx.fillText('⬅  کرمانشاه ۴۰ km     |     روانسر ۲۵ km  ➡', w * 0.5, 194);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('KERMANSHAH 40 KM     |     RAVANSAR 25 KM', w * 0.5, 268);
+  }
+
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
